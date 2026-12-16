@@ -9,19 +9,19 @@
 <div class="module-layout goals-layout">
   <section class="panel form-panel module-form">
     <h2>{{ 'Edit goal' if edit_id else 'New goal' }}</h2>
-    <p class="muted tiny">Set a numeric target, a target date, or both.</p>
+    <p class="muted tiny">Provide a target value, a target date, or both. At least one is required.</p>
     {% if errors.get('_form') %}<div class="field-error form-error">{{ errors['_form'] }}</div>{% endif %}
     <form method="post" action="{{ url_for('goals.edit_goal', goal_id=edit_id) if edit_id else url_for('goals.goals_page') }}">
       <label for="goal-title">Title</label>
       <input id="goal-title" name="title" required maxlength="160" value="{{ form_data.get('title', '') }}" placeholder="e.g. Read 12 books">
       {% if errors.get('title') %}<small class="field-error">{{ errors['title'] }}</small>{% endif %}
 
-      <label for="goal-target-value">Target value <span class="optional">Optional</span></label>
+      <label for="goal-target-value">Target value</label>
       <input id="goal-target-value" type="number" name="target_value" min="0.01" step="any" value="{{ form_data.get('target_value', '') }}" placeholder="e.g. 12">
       {% if errors.get('target_value') %}<small class="field-error">{{ errors['target_value'] }}</small>{% endif %}
       <small>Use this for measurable goals such as books, lessons or workouts.</small>
 
-      <label for="goal-target-date">Target date <span class="optional">Optional</span></label>
+      <label for="goal-target-date">Target date</label>
       <input id="goal-target-date" type="date" name="target_date" value="{{ form_data.get('target_date', '') }}">
       {% if errors.get('target_date') %}<small class="field-error">{{ errors['target_date'] }}</small>{% endif %}
       <small>Date-only progress is calculated from the goal's start date to its target date.</small>
