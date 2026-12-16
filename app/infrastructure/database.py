@@ -41,3 +41,8 @@ class Database:
                 connection.execute(
                     "ALTER TABLE goals ADD COLUMN completion_prompt_dismissed INTEGER NOT NULL DEFAULT 0"
                 )
+            notification_columns = {
+                row["name"] for row in connection.execute("PRAGMA table_info(notifications)")
+            }
+            if "read_at" not in notification_columns:
+                connection.execute("ALTER TABLE notifications ADD COLUMN read_at TEXT")

@@ -6,7 +6,7 @@
 | 2 | Record-level ownership enforcement in implemented repositories | Implemented for accounts, appointments and tasks; future repositories must follow the same owner-scoped contract | AT-05 |
 | 3 | Appointment/task CRUD, date and enum filters, status updates and conflict detection | Implemented | AT-06–AT-12 |
 | 4 | Goal CRUD, progress history, percentage and completion prompt | Implemented | AT-13–AT-14 |
-| 5 | Event CRUD, single reminder offset and local notification adapter | Planned | AT-15–AT-16 |
+| 5 | Event CRUD, single reminder offset, persisted Time Scheduler and in-app/browser notification presentation | Implemented (native closed-app delivery remains platform-specific) | AT-15–AT-16 |
 | 6 | Budget/expense CRUD, recalculation, alert precedence/deduplication | Planned | AT-17–AT-21 |
 | 7 | Aggregated dashboard, filtered summaries, full persistence and validation | Planned | AT-22–AT-25 |
 
@@ -62,3 +62,21 @@
 ## Remaining ownership work
 
 The schema gives each user-owned entity an `owner_id` foreign key. Appointment, task and goal repositories enforce owner scoping. Event, Budget, Expense and Notification repositories must apply the same rule before those features are exposed. Goal progress reads are additionally restricted by both owner ID and goal ID; progress writes occur through the owner-scoped goal aggregate.
+
+
+## Acceptance-test traceability for Stage 5
+
+| Acceptance test | Implementation | Evidence |
+|---|---|---|
+| AT-15 | `EventService.create()` validates and saves the event; `SQLiteEventRepository` enforces owner scope and chronological listing. Past events generate a warning but remain saveable under UC-10 alternate flow A1. | `tests/unit/test_event_service.py::test_at15_create_event_persists_event_and_optional_reminder`; optional Flask route test in `tests/integration/test_events_web.py` |
+| AT-16 | `NotificationOffset` restricts reminders to None, 5 minutes, 1 hour or 1 day. Event insert/update and reminder replacement occur in one SQLite transaction. `LocalTimeScheduler` claims due reminders once; fired notifications are displayed through the in-app banner and, with permission while the page is open, the browser Notification API. | `tests/unit/test_event_service.py::test_scheduler_fires_due_reminder_once_and_exposes_it_as_unread`; edit/cancel tests in the same module |
+
+## Event and reminder lifecycle (UC-10, UC-11)
+
+- An event must have a title and device-time-zone-aware date-time. Location and description are optional.
+- Each event stores exactly one reminder choice: None, 5 minutes, 1 hour or 1 day before.
+- Creating/updating an event and inserting/cancelling its scheduled reminder share a SQLite transaction through `SQLiteEventRepository`. Editing to a different offset cancels the old scheduled reminder and inserts the new one; editing to None cancels the pending reminder.
+- The `LocalTimeScheduler` polls every two seconds while `python run.py` is running. A conditional status update ensures a scheduled reminder can only be claimed once.
+- Fired reminders stay in SQLite until the owner acknowledges them. If the app is reopened after downtime, due reminders are caught up and shown as in-app banners. Reminder reads and acknowledgements always include `owner_id`.
+- Deleting an event permanently removes it and its reminder records through `ON DELETE CASCADE`.
+- Browser notification permission is optional and is used only while a browser page is open. A standard local web page cannot guarantee OS-native delivery with both the browser and local Python process stopped; this is documented as a remaining platform-specific adapter requirement rather than being claimed as complete.

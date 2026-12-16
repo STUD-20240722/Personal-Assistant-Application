@@ -93,3 +93,39 @@ class GoalRepositoryPort(ABC):
 
     @abstractmethod
     def list_progress(self, owner_id: str, goal_id: str) -> list[GoalProgress]: ...
+
+
+from app.models.event import Event
+from app.models.notification import EventReminder
+
+
+class EventRepositoryPort(ABC):
+    """Event aggregate persistence, including its single reminder schedule."""
+
+    @abstractmethod
+    def add(self, event: Event) -> Event: ...
+
+    @abstractmethod
+    def find_by_id(self, owner_id: str, event_id: str) -> Event | None: ...
+
+    @abstractmethod
+    def list_for_owner(self, owner_id: str) -> list[Event]: ...
+
+    @abstractmethod
+    def update(self, event: Event) -> Event: ...
+
+    @abstractmethod
+    def delete(self, owner_id: str, event_id: str) -> None: ...
+
+
+class NotificationRepositoryPort(ABC):
+    """Persistence contract for due, fired and acknowledged local reminders."""
+
+    @abstractmethod
+    def claim_due(self, now: datetime) -> list[EventReminder]: ...
+
+    @abstractmethod
+    def list_unread_for_owner(self, owner_id: str) -> list[EventReminder]: ...
+
+    @abstractmethod
+    def mark_read(self, owner_id: str, notification_id: str, read_at: datetime) -> bool: ...

@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Events · Personal Assistant{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><span class="eyebrow">PERSONAL ORGANIZATION</span><h1>Events</h1><p class="muted">Keep birthdays, celebrations and personal occasions on your schedule.</p></div>
+  <a class="button button-secondary" href="{{ url_for('events.events_page') }}">Clear form</a>
+</div>
+<div class="module-layout events-layout">
+  <section class="panel form-panel module-form">
+    <h2>{{ 'Edit event' if edit_id else 'New event' }}</h2>
+    {% if errors.get('_form') %}<div class="field-error form-error">{{ errors['_form'] }}</div>{% endif %}
+    <form method="post" action="{{ url_for('events.edit_event', event_id=edit_id) if edit_id else url_for('events.events_page') }}" data-device-time-form>
+      <input type="hidden" name="device_timezone_offset" value="">
+      <label for="event-title">Title</label>
+      <input id="event-title" name="title" required maxlength="160" value="{{ form_data.get('title', '') }}" placeholder="e.g. Birthday dinner">
+      {% if errors.get('title') %}<small class="field-error">{{ errors['title'] }}</small>{% endif %}
+
+      <label for="event-datetime">Date and time</label>
+      <input id="event-datetime" type="datetime-local" name="event_datetime" required value="{{ form_data.get('event_datetime', '') }}">
+      {% if errors.get('event_datetime') %}<small class="field-error">{{ errors['event_datetime'] }}</small>{% endif %}
+
+      <label for="event-location">Location <span class="optional">Optional</span></label>
+      <input id="event-location" name="location" maxlength="200" value="{{ form_data.get('location', '') }}" placeholder="Where is it?">
+      {% if errors.get('location') %}<small class="field-error">{{ errors['location'] }}</small>{% endif %}
+
+      <label for="event-description">Description <span class="optional">Optional</span></label>
+      <textarea id="event-description" name="description" rows="3" maxlength="2000" placeholder="Additional details...">{{ form_data.get('description', '') }}</textarea>
+      {% if errors.get('description') %}<small class="field-error">{{ errors['description'] }}</small>{% endif %}
+
+      <label for="event-reminder">Reminder</label>
+      <select id="event-reminder" name="notification_offset">
+        {% for offset in offsets %}
+          <option value="{{ offset.value }}" {% if form_data.get('notification_offset', 'None') == offset.value %}selected{% endif %}>{{ 'No notification' if offset.value == 'None' else offset.value + ' before' }}</option>
+        {% endfor %}
+      </select>
+      {% if errors.get('notification_offset') %}<small class="field-error">{{ errors['notification_offset'] }}</small>{% endif %}
+      <small>Choose one local reminder. You can change or remove it later.</small>
+
+      <div class="form-actions">
+        <button class="button button-primary" type="submit">{{ 'Update event' if edit_id else 'Save event' }}</button>
+        {% if edit_id %}<a class="button button-secondary" href="{{ url_for('events.events_page') }}">Cancel</a>{% endif %}
+      </div>
+    </form>
+    <div class="notification-permission-help">
+      <strong>Browser notifications</strong>
+      <p>Enable browser permission to see reminder notifications while this application is open.</p>
+      <button type="button" class="button button-secondary" id="enable-browser-notifications">Enable browser notifications</button>
+      <small id="notification-permission-status" aria-live="polite"></small>
+    </div>
+  </section>
+
+  <section class="panel list-panel">
+    <div class="section-title"><div><h2>Your events</h2><p class="muted">Listed chronologically</p></div><span class="count-pill">{{ events|length }}</span></div>
+    {% if events %}
+      <div class="record-list">
+        {% for event in events %}
+          <article class="record-item event-record">
+            <div class="record-date"><strong>{{ event.event_datetime.strftime('%d') }}</strong><span>{{ event.event_datetime.strftime('%b') }}</span></div>
+            <div class="record-main">
+              <strong>{{ event.title }}</strong>
+              <span>{{ event.event_datetime.strftime('%a, %d %b %Y · %H:%M') }}</span>
+              {% if event.location %}<small>{{ event.location }}</small>{% endif %}
+              {% if event.description %}<small>{{ event.description }}</small>{% endif %}
+              <span class="reminder-label">{% if event.notification_offset.value == 'None' %}No reminder{% else %}Reminder: {{ event.notification_offset.value }} before{% endif %}</span>
+              <div class="record-actions">
+                <a href="{{ url_for('events.edit_event', event_id=event.id) }}">Edit</a>
+                <form method="post" action="{{ url_for('events.delete_event', event_id=event.id) }}" onsubmit="return confirm('Permanently delete this event and cancel its reminder?')">
+                  <input type="hidden" name="confirmed" value="yes"><button type="submit" class="link-danger">Delete</button>
+                </form>
+              </div>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state compact"><span class="empty-icon">♡</span><strong>No events yet.</strong><span>Add a birthday, meeting or celebration to remember it.</span></div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

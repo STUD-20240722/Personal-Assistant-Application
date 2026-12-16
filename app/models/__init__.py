@@ -5,6 +5,7 @@ from app.models.enums import (
     TaskPriority, TaskStatus,
 )
 from app.models.event import Event
+from app.models.notification import EventReminder
 from app.models.expense import Expense
 from app.models.goal import Goal
 from app.models.goal_progress import GoalProgress
@@ -14,6 +15,6 @@ from app.models.user import User
 
 __all__ = [
     "Appointment", "Budget", "BudgetAlertType", "BudgetState", "Event",
-    "Expense", "Goal", "GoalProgress", "GoalStatus", "NotificationOffset",
+    "Expense", "EventReminder", "Goal", "GoalProgress", "GoalStatus", "NotificationOffset",
     "ScheduleItem", "Task", "TaskPriority", "TaskStatus", "User",
 ]

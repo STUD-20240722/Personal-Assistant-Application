@@ -101,7 +101,8 @@ CREATE TABLE IF NOT EXISTS notifications (
     scheduled_for TEXT NOT NULL,
     offset_minutes INTEGER NOT NULL CHECK(offset_minutes IN (5, 60, 1440)),
     status TEXT NOT NULL DEFAULT 'Scheduled' CHECK(status IN ('Scheduled', 'Fired', 'Cancelled')),
-    fired_at TEXT
+    fired_at TEXT,
+    read_at TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_notifications_due ON notifications(status, scheduled_for);
 

@@ -9,8 +9,10 @@ flowchart TB
   S --> RP[Repository Ports]
   RP -. implemented by .-> R[SQLite Repositories]
   R --> DB[(Local SQLite database)]
-  S --> NP[Notification Port]
-  NP -. platform adapter later .-> DN[Device / in-app notification adapter]
+  S --> NP[Notification Repository / Service Ports]
+  NP --> DB
+  NP -. browser presentation .-> DN[In-app banner / Browser Notification API]
+  TS[Local Time Scheduler] --> NP
   S --> BP[Optional Bank Provider Port]
   BP -. disabled by default .-> OFF[Offline provider]
 ```
@@ -38,6 +40,7 @@ flowchart TB
 
 - `ScheduleItem` is abstract and owns the common identity, title and owner fields. `Appointment`, `Task` and `Event` provide concrete scheduling behavior.
 - `GoalProgress` is a separate entity because progress updates need their own history and must be cascade-deleted with the owning goal.
+- `EventReminder` is a read model for due event notifications. An event stores one `NotificationOffset`, and reminder persistence is updated with the event in one SQLite transaction.
 - `Goal.start_date` is included to make BR-14 date-only progress computable against the target date.
 - `Budget.category_key` is a non-null normalized value used for uniqueness; an empty key represents an all-category budget so NULL semantics cannot permit duplicates.
 - `Expense` is not linked to a budget with a cascading foreign key: the PDF explicitly requires expenses to remain after a budget is deleted.
@@ -141,3 +144,45 @@ stateDiagram-v2
     PendingCompletion --> [*]: Goal deleted
     Completed --> [*]: Goal deleted
 ```
+
+
+## Event and notification use-case flow (UC-10, UC-11)
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant View as Events View
+    participant Controller as EventController
+    participant Service as EventService
+    participant EventRepo as SQLiteEventRepository
+    participant Scheduler as LocalTimeScheduler
+    participant NotificationRepo as SQLiteNotificationRepository
+    User->>View: Create or edit event + one reminder offset
+    View->>Controller: POST event and browser UTC offset
+    Controller->>Service: create/update(owner_id, event data)
+    Service->>Service: Validate title, device-local date-time and offset
+    Service->>EventRepo: Persist event + replace reminder atomically
+    EventRepo-->>Service: Saved event
+    Service-->>Controller: Event + past-date warning (if applicable)
+    Controller-->>View: Show event list / warning
+    loop Every 2 seconds while local server runs
+        Scheduler->>NotificationRepo: claim_due(now)
+        NotificationRepo-->>Scheduler: Newly fired reminders (once only)
+    end
+    User->>View: Open app / notification polling runs
+    View->>Controller: GET pending reminders
+    Controller->>NotificationRepo: list_unread_for_owner(owner_id)
+    NotificationRepo-->>Controller: Owned fired reminders
+    Controller-->>View: Render in-app banner / optional browser notification
+    View->>Controller: POST acknowledge(notification_id)
+    Controller->>NotificationRepo: mark_read(owner_id, id)
+```
+
+### Reminder persistence and lifecycle
+
+- A reminder is scheduled at `event_datetime - offset`. A None choice stores no active reminder.
+- Event edit cancels previous Scheduled rows and inserts at most one replacement Scheduled row. Removing the reminder cancels the pending row.
+- The scheduler claims only rows still in Scheduled state and changes them to Fired once; this prevents duplicate delivery from concurrent scheduler ticks.
+- Fired reminders remain unread until the authenticated owner acknowledges them. Every pending-list and acknowledgement operation scopes by owner ID.
+- Event deletion cascades to notification rows.
+- The local scheduler is started by `run.py`, and due reminders are also caught up on application requests. Browser notifications are best-effort while a page is open; guaranteed delivery with the browser and Python process both stopped requires a native background adapter and is not represented as implemented in this web prototype.

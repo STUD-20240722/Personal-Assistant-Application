@@ -2,12 +2,12 @@
 
 A local-first Python web prototype based on the supplied **Personal Assistant Application** specification.
 The project currently includes the Stage 1 foundation, account/profile/security flows, record-level ownership for
-implemented repositories, appointment/task management with scheduling conflict warnings, and goal management
-with progress history and completion confirmation. The Dashboard now displays active goal progress.
+implemented repositories, appointment/task management with scheduling conflict warnings, goal management with progress history and
+completion confirmation, and event management with persistent local reminders. The Dashboard currently displays
+active goal progress; full dashboard aggregation and filtered summaries remain for a later stage.
 
-> **Current boundary:** Events and reminders, budgets and expenses, full dashboard aggregation and filtered
-> summaries remain for later stages. Their initial domain/schema definitions are present, but their complete
-> feature workflows are not yet exposed.
+> **Current boundary:** Budget/expense workflows, complete four-section dashboard aggregation and filtered
+> summaries remain for later stages.
 
 ## 1. Technology
 
@@ -59,11 +59,13 @@ The current automated suite covers:
 - AT-12 task/appointment conflict warnings and explicit overrides
 - AT-13 goal deletion cascades to progress history
 - AT-14 numeric goal progress percentage calculation (50 / 100 = 50%)
+- AT-15 event creation and chronological event listing
+- AT-16 reminder offset persistence, due-time firing, read acknowledgement, rescheduling and cancellation
 - Goal completion confirmation, date-only goal progress and owner isolation
 - SQLite persistence, schedule-item inheritance, schema constraints and cascade/retention rules
 - optional Flask route/integration checks (automatically skipped if Flask is not installed)
 
-The remaining Section 10 acceptance tests AT-15 through AT-25 will be added as Events, Finance, Dashboard and Summaries are implemented.
+Remaining Section 10 acceptance tests AT-17 through AT-25 cover Finance, Dashboard and Summaries.
 
 ## 4. Current requirement implementation map
 
@@ -77,13 +79,15 @@ The remaining Section 10 acceptance tests AT-15 through AT-25 will be added as E
 | FR-06–FR-12 | Appointment/task CRUD, appointment date filters and calendar agenda, task enum/status filters, and schedule conflict warnings with explicit override |
 | FR-13 | Goal CRUD; deleting a goal cascade-deletes all its progress history |
 | FR-14 | Add progress, calculate percentages for numeric/date-only targets, prompt at 100% and record completion decision |
+| FR-15 | Event CRUD, chronological list and field validation |
+| FR-16 | One optional event reminder offset (5 minutes, 1 hour or 1 day); reminder updates/cancellation on event edit/delete; local scheduler, persisted fired notifications and in-app/browser presentation |
 | FR-22 (partial) | Dashboard displays active and pending-completion goal progress; other three sections are not yet connected |
 | FR-24 | SQLite-backed account, appointment, task, goal and progress data persists across process restarts |
 | FR-25 | Boundary validation in account use cases; field-level errors retain submitted form values |
 | C-01 | SQLite file persistence |
 | C-02 / NFR-04 | Salted PBKDF2-HMAC-SHA256 password hashes |
 | C-03 | Validation in service boundary and SQLite constraints |
-| C-06 / NFR-05 | Owner foreign keys; appointment, task and goal repository operations include `owner_id` in read/update/delete predicates |
+| C-06 / NFR-05 | Owner foreign keys; appointment, task, goal and event repositories include `owner_id` in read/update/delete predicates; notification reads and acknowledgements are owner-scoped |
 | C-07 / NFR-06 | Same login error for unknown email and incorrect password |
 | C-13 / NFR-07 | Core dependencies run locally; no external service is required |
 | C-14 / NFR-14 | No personal or financial data is transmitted to third parties |
@@ -113,8 +117,11 @@ cascade deletion. `GoalService` owns UC-08/UC-09 and depends on `GoalRepositoryP
 scopes every read/write to `owner_id` and writes a progress increment plus its history row atomically. The `Goal`
 model includes `start_date` to calculate date-only goal progress under BR-14. An internal
 `completion_prompt_dismissed` flag prevents the date-only completion prompt from reappearing after a user declines;
-`Database.initialize()` migrates an existing Stage 1/3 database to add this column without deleting records.
-`Budget.category_key` makes the “all categories” case participate in SQLite's uniqueness rule, even when the
+`Database.initialize()` migrates an existing database to add this column without deleting records. `Event` has one
+`NotificationOffset`; the SQLite event aggregate repository updates the event and its scheduled reminder in one
+database transaction. `NotificationRepositoryPort` claims due reminders once, persists `Fired` status and supports
+owner-scoped in-app acknowledgement. `Database.initialize()` also adds the `read_at` column to existing Stage 4
+notification tables. `Budget.category_key` makes the “all categories” case participate in SQLite's uniqueness rule, even when the
 optional category is NULL. Expenses deliberately have no budget foreign key so deleting a budget retains expenses.
 
 ## 7. Refined design model (Mermaid)
@@ -205,8 +212,12 @@ classDiagram
    timezone is the user's device timezone.
 3. Financial values are represented with `Decimal` in domain models; avoid binary floating-point calculations.
 4. Version 1 is single-currency EGP. No currency conversion, bank API or external calendar integration is present.
-5. Native notifications while the browser is fully closed require a later platform-specific adapter. Stage 1 only
-   defines the persistence structure and notification offset domain value.
+5. The local Time Scheduler runs while `python run.py` is running. It persists reminders as fired, and the web
+   client displays them as in-app banners; when browser permission is granted, the browser Notification API is
+   also used while a page is open. If the local server or operating system is stopped at the reminder time, the
+   reminder is caught up and shown in-app on the next visit. Guaranteed OS-native delivery while both the browser
+   and local server are fully closed requires a platform-specific background adapter; this web prototype does not
+   claim that guarantee.
 
 ## 9. Manual smoke test — account foundation
 
@@ -220,7 +231,22 @@ classDiagram
 8. Stop and restart the application; log in again and verify the account remains available.
 9. Attempt login with an unknown email and with a wrong password; the user-facing error must be identical.
 
-## 10. Goals manual smoke test
+## 11. Events and reminders manual smoke test
+
+1. Sign in and open **Events**. Create an event with a title, date/time, location and description; verify it appears in chronological order.
+2. Create another event with no reminder and verify the event is saved without a notification row.
+3. Create an event with a **1 hour** reminder. Inspect SQLite `notifications` and verify one `Scheduled` row with `offset_minutes = 60` and `scheduled_for` exactly one hour before the event.
+4. Edit that event to use a **5 minutes** reminder. Verify the former scheduled notification becomes `Cancelled` and one new `Scheduled` row exists with `offset_minutes = 5`.
+5. Edit the event and choose **No notification**. Verify its pending reminder is cancelled and no new reminder is scheduled.
+6. Create an event whose reminder time is due within a few seconds. Keep `python run.py` running and verify the reminder changes to `Fired` and appears as an in-app banner. If browser notification permission is granted, verify the browser notification also appears while the page is open.
+7. Close the browser but keep the local server running until a reminder becomes due; reopen the application and verify the persisted reminder appears as an in-app banner.
+8. Delete an event and verify it is permanently deleted and its associated reminder rows are removed by the event foreign-key cascade.
+9. Sign in as another user and verify that event pages, reminder lists and acknowledgement endpoints cannot expose or modify the first user's reminders.
+10. Create an event in the past; verify the system warns but allows saving, as UC-10 specifies.
+
+**Platform limitation:** Browser Notification API notifications require an open page. The local scheduler catches up reminders when the app is next accessed, but guaranteed operating-system notifications while both the browser and local Python process are stopped require a separate native/background adapter.
+
+## 12. Goals manual smoke test
 
 1. Sign in and open **Goals**. Create a goal with a title and numeric target value of `100`; confirm its initial progress is `0%`.
 2. Record progress of `50`; confirm the displayed current value is `50 / 100` and the percentage is `50%`.

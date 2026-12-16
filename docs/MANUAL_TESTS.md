@@ -49,3 +49,20 @@ The appointment and task forms submit the browser's current UTC offset with each
 | MT-17 | Create goal, record progress, delete with browser confirmation | Goal and all associated progress history are permanently deleted | Not run in build environment |
 | MT-18 | Log in as another user and attempt to open the goal using its URL/ID | Other user receives not-found behavior and cannot see the goal/history | Not run in build environment |
 | MT-19 | Restart application and revisit Goals | Goals and progress history persist | Not run in build environment |
+
+## Stage 5 — events and reminders (AT-15, AT-16)
+
+| ID | Steps | Expected result | Result |
+|---|---|---|---|
+| MT-20 | Open Events and create an event with title, date/time, location and description | Event is saved and appears in chronological order | Not run in build environment |
+| MT-21 | Create an event with No notification | Event is saved; no notification row is created | Not run in build environment |
+| MT-22 | Create an event with a 1 hour reminder and inspect the `notifications` table | Exactly one Scheduled reminder exists, with `offset_minutes = 60` and a scheduled time one hour before the event | Not run in build environment |
+| MT-23 | Edit the event and change reminder from 1 hour to 5 minutes | Previous Scheduled row becomes Cancelled and one replacement Scheduled row uses `offset_minutes = 5` | Not run in build environment |
+| MT-24 | Edit the event and select No notification | Pending reminder is cancelled; no replacement reminder is created | Not run in build environment |
+| MT-25 | Create an event whose reminder becomes due in a few seconds while `python run.py` remains running | Scheduler marks it Fired once; an in-app banner appears; browser Notification API also presents it if permission is granted and page remains open | Not run in build environment |
+| MT-26 | Close browser while leaving local server running until reminder is due; then reopen | The fired, unread reminder is displayed in-app on next visit | Not run in build environment |
+| MT-27 | Delete an event with confirmation | Event and its associated notification rows are permanently removed | Not run in build environment |
+| MT-28 | Sign in as another user and query pending notifications or acknowledge the first user's notification ID | No private reminder is returned or acknowledged | Not run in build environment |
+| MT-29 | Create an event in the past | Warning appears, but event is saved (UC-10 alternate flow A1) | Not run in build environment |
+
+**Platform note:** The local scheduler runs while the Python process launched by `python run.py` is running. Browser Notification API delivery requires an open page. Reminders due while the browser is closed but the server is running are persisted and shown in-app when the user returns. Guaranteed OS-native delivery while both the browser and local server are stopped requires a native/background adapter and is not claimed by this web prototype.
