@@ -8,7 +8,7 @@
 | 4 | Goal CRUD, progress history, percentage and completion prompt | Implemented | AT-13–AT-14 |
 | 5 | Event CRUD, single reminder offset and local notification adapter | Implemented | AT-15–AT-16 |
 | 6 | Budget/expense CRUD, recalculation, alerts, precedence and deduplication | Implemented | AT-17–AT-21 |
-| 7 | Full dashboard aggregation, filtered summaries and final acceptance testing | Planned | AT-22–AT-25 |
+| 7 | Full dashboard aggregation, filtered summaries and final acceptance testing | Implemented; target-machine web checks remain | AT-22–AT-25 |
 
 ## Refined architectural rules
 
@@ -72,10 +72,25 @@ Budget alert records are unique by `(budget_id, period_start, period_end, alert_
 - The edited record is excluded from its own conflict check.
 - The service returns conflicts without saving; the second form submission explicitly overrides the warning.
 
-## Remaining Stage 7 work
+## Final integration — dashboard and summaries (AT-22 / AT-23)
 
-- Complete the dashboard's four live sections: upcoming appointments/events, pending tasks, active goals, and current budget status (FR-22 / AT-22).
-- Implement goal-progress and financial summaries with adjustable date/category/status/priority/goal filters (FR-23 / AT-23).
-- Verify all committed data after process/device restart (AT-24).
-- Verify invalid form fields show field-specific messages without losing valid input (AT-25).
-- Run the full Flask integration suite and manual browser checks on the target machine and capture screenshots.
+| Requirement | Implementation | Evidence |
+|---|---|---|
+| AT-22 | `DashboardService` combines upcoming appointments/events, non-completed tasks, active/pending-completion goals and current-period budget statuses. `DashboardController` supplies the read-only snapshot to the fixed four-section dashboard. | `tests/unit/test_dashboard_summary_services.py::test_at22_dashboard_aggregates_all_four_sections`; optional web check `tests/integration/test_dashboard_summary_web.py::test_at22_dashboard_renders_all_four_live_sections` |
+| AT-23 | `SummaryService` filters expenses by date range/category and goal progress by date range/status/goal. Summary includes a supporting task-context section with due-date/priority/status filters because UC-18 explicitly names priority but the two main summary entities (Goal and Expense) have no priority attribute. | `tests/unit/test_dashboard_summary_services.py::test_at23_financial_summary_filters_to_selected_month`; `test_summary_applies_category_goal_status_priority_and_task_status_filters`; optional web check `test_at23_summary_filters_expenses_to_selected_month` |
+
+The dashboard is read-only and delegates each calculation to the module service that owns the corresponding business rules. The summary page preserves filter controls when no results match and displays the exact empty-state message specified in UC-18.
+
+## Final verification — AT-24 / AT-25
+
+| Requirement | Implementation | Evidence |
+|---|---|---|
+| AT-24 | SQLite remains the persistent source of truth. Reopening the database adapter restores users' committed module data; the Flask restart route test creates a second application instance over the same database path. | Existing persistence tests plus optional web check `tests/integration/test_dashboard_summary_web.py::test_at24_data_survives_application_recreation` |
+| AT-25 | Controllers keep submitted form values when a domain validation error occurs and associate the message with the invalid field. The summary controller likewise retains invalid filter values and shows a field-specific error. | Existing invalid-form service/controller tests plus optional web check `tests/integration/test_dashboard_summary_web.py::test_at25_invalid_expense_keeps_other_valid_form_values` |
+
+## Final release activity
+
+- Run `python -m pip install -r requirements.txt` and `python -m pytest -v` on the target machine.
+- Manually verify registration/login, all module CRUD flows, conflict override/cancel, reminder behavior, finance alert behavior, dashboard aggregation, summary filters, empty states, logout/login persistence and process restart.
+- Record Pass/Fail beside each manual test and capture browser screenshots for the submission.
+- Native notifications after both browser and server shutdown remain platform-dependent, as documented in README; the current web prototype persists reminders and surfaces them in-app when reopened.

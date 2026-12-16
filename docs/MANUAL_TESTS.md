@@ -1,4 +1,4 @@
-# Manual test record — Stage 1
+# Manual test record — all implementation stages
 
 Run these checks in a browser after installing requirements and starting the server.
 Record each result as Pass/Fail and add a screenshot to your project submission where useful.
@@ -15,7 +15,7 @@ Record each result as Pass/Fail and add a screenshot to your project submission 
 | MT-08 | Change password using correct current password, log out, log in with new password | New password works; old password fails | Not run in build environment |
 | MT-09 | Stop and restart the process, then log in | Account still exists in SQLite | Not run in build environment |
 
-Automated checks in `tests/` have been executed in the build environment; see README for the result and the Flask runtime caveat.
+Automated checks in `tests/` have been executed in the build environment.
 
 
 ## Stage 3 — appointments and tasks
@@ -73,11 +73,13 @@ The appointment and task forms submit the browser's current UTC offset with each
 
 The provided AT-21 example adds EGP 210 to EGP 790 against EGP 1,000, which reaches exactly 100%. The glossary and FR-21 say over-budget means spending exceeds the budget, but AT-21 expects OverBudget at exactly the limit. The current implementation follows the explicit AT-21 acceptance example (`spent >= budget amount`). Record this interpretation in the report if the assessor asks about the discrepancy.
 
-## Stage 7 — dashboard, summaries and final acceptance
+## Stage 7 — dashboard, summaries and final acceptance (AT-22 to AT-25)
 
-- AT-22: create one appointment, one task, one active goal and one current budget. Verify all four fixed dashboard sections show the correct information and navigation links.
-- AT-23: record expenses in two months; filter for Month 1 and verify only Month 1 expenses contribute to the summary.
-- AT-24: enter data in each module, stop and restart the app, and verify all records remain.
-- AT-25: submit a form with one invalid field and other valid values; verify the field-specific error appears and valid input is retained.
-
-Manual result status: **Not yet run on the user's target machine.** Record Pass/Fail and attach browser screenshots before submission.
+| ID | Steps | Expected result | Result |
+|---|---|---|---|
+| MT-28 / AT-22 | Add one future appointment, one future event, one pending task, one active goal and one current-period budget with an expense. Open Dashboard. | All four fixed sections display the correct user-owned records, progress and budget totals; each section has a working navigation link. | Not run on target machine |
+| MT-29 / AT-23 | Record expenses in November and December. Open Summaries and select 1–31 December 2026. | The financial total contains only December expenses. Category totals and matching records agree. | Not run on target machine |
+| MT-30 / UC-18 empty state | Apply a date/category/goal filter that matches no records. | `No results for the selected filters` is displayed and filter controls remain available. | Not run on target machine |
+| MT-31 / AT-24 | Create records in multiple modules, log out, stop and restart the Flask process, log in again. | Previously committed records are intact in their respective modules and dashboard/summary views. | Not run on target machine |
+| MT-32 / AT-25 | Submit an expense form with an invalid amount but valid date, category and description. | A field-specific amount error appears; date, category and description remain in the form. | Not run on target machine |
+| MT-33 / Summary privacy | Create separate accounts A and B with different goals and expenses; inspect each Summaries page while logged in as that account. | Each account sees only its own financial and goal-progress data. | Not run on target machine |

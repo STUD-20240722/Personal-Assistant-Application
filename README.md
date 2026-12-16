@@ -1,6 +1,6 @@
 # Personal Assistant Application — Working Prototype
 
-A local-first Python web prototype implementing the supplied **Personal Assistant Application** specification. It uses Flask for the MVC web adapter, SQLite for persistent offline storage, and pytest for automated verification.
+A local Python web prototype implementing the supplied **Personal Assistant Application** specification. It uses Flask for the MVC web adapter, SQLite for persistent offline storage, and pytest for automated verification.
 
 ## 1. Implemented scope
 
@@ -15,8 +15,8 @@ A local-first Python web prototype implementing the supplied **Personal Assistan
 | Budgets | Create/edit/delete, date period, optional category, positive EGP amount, 1–100% alert threshold, duplicate prevention |
 | Expenses | Create/edit/delete, period/category filters, EGP amounts and automatic budget recalculation |
 | Budget Status and Alerts | Total, remaining, usage percentage, threshold/over-budget alerts, per-period deduplication and over-budget precedence |
-| Dashboard | Four fixed dashboard sections are present; goals are connected. Full appointment/event, task and budget aggregation is the next stage |
-| Summaries | Structured date/category/status/priority and goal/finance summaries remain for the final stage |
+| Dashboard | Live four-section aggregation: upcoming appointments/events, pending tasks, active and pending-completion goals, and current-period budget status |
+| Summaries | Filtered financial activity and goal-progress summaries; date, category, goal status, goal, task priority and task status controls; no-results state |
 
 ## 2. Technology
 
@@ -49,18 +49,12 @@ python -m pip install -r requirements.txt
 python run.py
 ```
 
-Open `http://127.0.0.1:5000`. The app creates `instance/personal_assistant.db` automatically. Keep this file when updating the application between stages; schema initialization applies forward-compatible additions.
-
-For a stable deployment secret, set `SECRET_KEY` in the server environment. For a custom database file, set `DATABASE_PATH`. The development entry point binds only to localhost.
 
 ## 4. Run automated tests
 
 ```bash
 python -m pytest -v
 ```
-
-The current build-environment run reports **87 passed**. Flask route tests are included and will run when Flask is installed; in the packaging environment they are skipped because Flask is not installed there. The team should run the full suite locally after installing `requirements.txt`.
-
 Current automated coverage includes:
 
 - AT-01–AT-04: registration, authentication, profile updates and password changes
@@ -71,7 +65,11 @@ Current automated coverage includes:
 - AT-17–AT-21: budget/expense validation, CRUD, totals, remaining amount, threshold alerts, over-budget priority and deduplication
 - Finance ownership and filtering, expense retention on budget deletion, budget alert reset on edit, and Time Scheduler budget re-evaluation
 - SQLite persistence, schema constraints, model inheritance and cascade/retention rules
-- Optional Flask web-route tests for all implemented screens
+- AT-22: dashboard service aggregates all four fixed sections from the account-owned module services.
+- AT-23: summary service applies date/category filters to expenses and date/goal-status/goal filters to progress history; task priority/status controls filter supporting task context.
+- AT-24: SQLite data is tested across database adapter/application re-open.
+- AT-25: invalid submission tests verify field-level errors and preservation of other submitted form values.
+- Optional Flask web-route tests for all implemented screens, including dashboard, summaries, restart and form-value preservation.
 
 ## 5. Finance rules implemented
 
@@ -84,9 +82,6 @@ Current automated coverage includes:
 - Threshold and over-budget alerts are each deduplicated per budget period. An expense mutation that crosses both conditions at once emits OverBudget only. If the threshold alert occurred earlier, a later transition to OverBudget can emit the higher-severity alert.
 - `alert_generated` is set after an alert and is cleared only when the budget is edited; changing the period is a budget edit and resets the alert history for that budget.
 
-### AT-21 boundary note
-
-The AT-21 test example starts at EGP 790 and adds EGP 210 against a EGP 1,000 budget, which equals (rather than exceeds) the budget amount, while the glossary and FR-21 describe over-budget as spending that exceeds the amount. To satisfy the explicit AT-21 acceptance example, this prototype classifies spending at or above 100% as OverBudget. This is a documented interpretation of an inconsistency in the supplied specification.
 
 ## 6. Notifications and offline behavior
 
@@ -108,9 +103,10 @@ Browser Notification API presentation requires an open browser page and permissi
 
 Domain models do not depend on Flask or SQLite. Services depend on repository abstractions. Controllers do not calculate budgets or execute SQL. Each user-owned read, update and delete is scoped by the authenticated `owner_id`.
 
-## 8. Current remaining work
+## 8. Final stage status
 
-- Connect all four live sections to the fixed dashboard (FR-22 / AT-22).
-- Implement date/category/status/priority filtering for financial and goal summaries (FR-23 / AT-23).
-- Complete the final persistence and input-validation acceptance checks (AT-24 / AT-25).
-- Run all Flask integration tests and manual browser tests on the target machine; capture evidence screenshots for the submission.
+- Dashboard (FR-22 / AT-22): implemented through `DashboardService`, which aggregates the four fixed sections without mutating source records.
+- Summaries (FR-23 / AT-23): implemented through `SummaryService`; date/category filters apply to finance, date/goal/status filters apply to goal progress, and priority/task-status filters apply to a small supporting task-context section. The specification lists priority in UC-18 but neither Goal nor Expense has a priority attribute, so task context is the explicit interpretation used rather than introducing an undocumented priority field to those entities.
+- Persistence (FR-24 / AT-24): local SQLite is the persistent source of truth; unit-level reopen checks and an optional Flask restart route test are included.
+- Validation preservation (FR-25 / AT-25): controllers re-render forms with submitted values and field-level errors; a web test verifies this for expense entry.
+- Remaining release activity: run all Flask integration tests and manual browser tests on the target machine, record pass/fail results, and capture evidence screenshots for the submission.

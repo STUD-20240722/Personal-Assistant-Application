@@ -87,3 +87,49 @@ def finance_dependencies(tmp_path: Path):
         "budget_repository": budget_repository, "expense_repository": expense_repository,
         "budgets": budget_service, "expenses": expense_service,
     }
+
+@pytest.fixture
+def overview_dependencies(tmp_path: Path):
+    """All module services needed by the UC-17 dashboard and UC-18 summaries."""
+    from app.repositories.sqlite_appointment_repository import SQLiteAppointmentRepository
+    from app.repositories.sqlite_task_repository import SQLiteTaskRepository
+    from app.repositories.sqlite_goal_repository import SQLiteGoalRepository
+    from app.repositories.sqlite_event_repository import SQLiteEventRepository
+    from app.repositories.sqlite_budget_repository import SQLiteBudgetRepository
+    from app.repositories.sqlite_expense_repository import SQLiteExpenseRepository
+    from app.services.conflict_service import ConflictService
+    from app.services.scheduling_service import AppointmentService, TaskService
+    from app.services.goal_service import GoalService
+    from app.services.event_service import EventService
+    from app.services.budget_service import BudgetService
+    from app.services.expense_service import ExpenseService
+    from app.services.dashboard_service import DashboardService
+    from app.services.summary_service import SummaryService
+
+    database = Database(tmp_path / "test_overview.db")
+    database.initialize()
+    users = SQLiteUserRepository(database)
+    auth = AuthService(users, PBKDF2PasswordHasher())
+    owner = auth.register("overview-owner@example.com", "OverviewOwner123", "Overview Owner")
+    other = auth.register("overview-other@example.com", "OverviewOther123", "Overview Other")
+
+    appointment_repo = SQLiteAppointmentRepository(database)
+    task_repo = SQLiteTaskRepository(database)
+    conflict_service = ConflictService(appointment_repo, task_repo)
+    appointments = AppointmentService(appointment_repo, conflict_service)
+    tasks = TaskService(task_repo, conflict_service)
+    goals = GoalService(SQLiteGoalRepository(database))
+    events = EventService(SQLiteEventRepository(database))
+    budget_repo = SQLiteBudgetRepository(database)
+    expense_repo = SQLiteExpenseRepository(database)
+    budgets = BudgetService(budget_repo, expense_repo)
+    expenses = ExpenseService(expense_repo, budgets)
+
+    dashboard = DashboardService(appointments, tasks, goals, events, budgets)
+    summaries = SummaryService(expenses, goals, tasks)
+    return {
+        "database": database, "auth": auth, "owner": owner, "other": other,
+        "appointments": appointments, "tasks": tasks, "goals": goals,
+        "events": events, "budgets": budgets, "expenses": expenses,
+        "dashboard": dashboard, "summaries": summaries,
+    }
