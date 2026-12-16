@@ -13,7 +13,7 @@ class Expense:
     description: str | None = None
 
     def validate(self) -> None:
-        if self.amount <= 0:
+        if not self.amount.is_finite() or self.amount <= 0:
             raise ValueError("Expense amount must be greater than zero.")
         if not self.category.strip():
             raise ValueError("Category is required.")

@@ -129,3 +129,7 @@ class NotificationRepositoryPort(ABC):
 
     @abstractmethod
     def mark_read(self, owner_id: str, notification_id: str, read_at: datetime) -> bool: ...
+
+# Finance contracts live in a separate module to keep this file's existing
+# account/scheduling contracts focused. Import them here for discoverability.
+from app.repositories.finance_ports import BudgetRepositoryPort, ExpenseRepositoryPort  # noqa: E402,F401

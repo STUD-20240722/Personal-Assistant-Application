@@ -9,10 +9,8 @@ flowchart TB
   S --> RP[Repository Ports]
   RP -. implemented by .-> R[SQLite Repositories]
   R --> DB[(Local SQLite database)]
-  S --> NP[Notification Repository / Service Ports]
-  NP --> DB
-  NP -. browser presentation .-> DN[In-app banner / Browser Notification API]
-  TS[Local Time Scheduler] --> NP
+  S --> NP[Notification Port]
+  NP -. platform adapter later .-> DN[Device / in-app notification adapter]
   S --> BP[Optional Bank Provider Port]
   BP -. disabled by default .-> OFF[Offline provider]
 ```
@@ -40,7 +38,6 @@ flowchart TB
 
 - `ScheduleItem` is abstract and owns the common identity, title and owner fields. `Appointment`, `Task` and `Event` provide concrete scheduling behavior.
 - `GoalProgress` is a separate entity because progress updates need their own history and must be cascade-deleted with the owning goal.
-- `EventReminder` is a read model for due event notifications. An event stores one `NotificationOffset`, and reminder persistence is updated with the event in one SQLite transaction.
 - `Goal.start_date` is included to make BR-14 date-only progress computable against the target date.
 - `Budget.category_key` is a non-null normalized value used for uniqueness; an empty key represents an all-category budget so NULL semantics cannot permit duplicates.
 - `Expense` is not linked to a budget with a cascading foreign key: the PDF explicitly requires expenses to remain after a budget is deleted.
@@ -92,97 +89,89 @@ sequenceDiagram
 
 All appointment/task repository methods require `owner_id`. `find_by_id`, `update` and `delete` use both the record identifier and owner identifier in SQL predicates. The service receives the authenticated owner ID from the controller; templates never supply an owner ID. A record belonging to another user therefore behaves as not found.
 
+## Finance domain and service design (Stage 6)
 
-## Goal management and progress design (UC-08, UC-09)
+```mermaid
+classDiagram
+    class User {
+      +UUID id
+      +String email
+      +String displayName
+    }
+    class Budget {
+      +UUID id
+      +Date periodStart
+      +Date periodEnd
+      +Decimal amount
+      +String category
+      +Integer alertThreshold
+      +Boolean alertGenerated
+    }
+    class Expense {
+      +UUID id
+      +Decimal amount
+      +Date expenseDate
+      +String category
+      +String description
+    }
+    class BudgetAlert {
+      +UUID id
+      +Date periodStart
+      +Date periodEnd
+      +BudgetAlertType alertType
+      +DateTime createdAt
+    }
+    User "1" --> "0..*" Budget : owns
+    User "1" --> "0..*" Expense : owns
+    User "1" --> "0..*" BudgetAlert : receives
+    Budget "1" --> "0..*" BudgetAlert : has period alert history
+    note for Expense "No Budget FK: deleting a budget retains its expenses as unbudgeted records"
+```
+
+### Finance sequence — record an expense and evaluate budgets
 
 ```mermaid
 sequenceDiagram
     actor User
-    participant View as Goals View
-    participant Controller as GoalController
-    participant Service as GoalService
-    participant Repo as GoalRepositoryPort
-    User->>View: Create or edit goal
-    View->>Controller: Submit title, target value/date, description
-    Controller->>Service: create/update(owner_id, goal data)
-    Service->>Service: Validate title and target requirements
-    Service->>Repo: add/update(goal, owner_id)
-    Repo-->>Service: Persisted goal
-    Service-->>Controller: Goal
-    Controller-->>View: Updated goal list
-    User->>View: Record progress increment
-    View->>Controller: POST amount
-    Controller->>Service: add_progress(owner_id, goal_id, amount)
-    Service->>Service: Validate numeric increment and target boundary
-    Service->>Repo: Atomically update goal + insert GoalProgress
-    alt Progress reaches 100%
-        Service-->>Controller: PendingCompletion + percentage
-        Controller-->>View: Ask user to confirm completion
-        User->>View: Confirm or keep active
-        View->>Controller: Resolve completion decision
-        Controller->>Service: resolve_completion(owner_id, goal_id, decision)
-        Service->>Repo: Update status
-    else Progress below 100%
-        Service-->>Controller: Updated percentage
-        Controller-->>View: Display progress and history
+    participant View as Expenses View
+    participant Controller as FinanceController
+    participant ExpenseService
+    participant ExpenseRepo as SQLiteExpenseRepository
+    participant BudgetService
+    participant BudgetRepo as SQLiteBudgetRepository
+    User->>View: Enter amount, date, category
+    View->>Controller: POST /finance/expenses
+    Controller->>ExpenseService: create(owner_id, expense fields)
+    ExpenseService->>ExpenseService: Validate positive finite Decimal and required fields
+    ExpenseService->>ExpenseRepo: add(expense)
+    ExpenseRepo-->>ExpenseService: persisted expense
+    ExpenseService->>BudgetService: evaluate_for_owner(owner_id)
+    BudgetService->>BudgetRepo: list_for_owner(owner_id)
+    loop Each owner's budget
+      BudgetService->>ExpenseRepo: total_for_budget(owner_id, budget)
+      ExpenseRepo-->>BudgetService: Decimal total
+      alt Total >= budget amount (AT-21 boundary)
+        BudgetService->>BudgetRepo: add_alert_if_missing(OverBudget)
+      else Total >= alert threshold
+        BudgetService->>BudgetRepo: add_alert_if_missing(Threshold)
+      end
     end
+    BudgetService-->>ExpenseService: newly generated alerts
+    ExpenseService-->>Controller: expense + alerts
+    Controller-->>View: Save confirmation and alert banner
 ```
 
-### Goal repository and transaction boundary
+### SOLID application in finance
 
-`GoalService` depends on `GoalRepositoryPort`, never on SQLite. `SQLiteGoalRepository.record_progress()` updates the current progress/status and inserts the corresponding `GoalProgress` history record in one database transaction. A failed history insert rolls back the progress total as well. Every lookup/history operation includes `owner_id`; a goal identifier alone is never authorization. Deleting a goal uses SQLite `ON DELETE CASCADE` to permanently delete its progress history.
+- **Single Responsibility:** `BudgetService` handles budget lifecycle/status/alerts; `ExpenseService` handles expense CRUD; repositories only persist data; the controller only handles HTTP.
+- **Open/Closed:** alert delivery and optional future provider integrations remain behind ports; the finance rules do not depend on a bank or cloud service.
+- **Liskov Substitution:** repositories implement the corresponding abstract contracts and can be replaced with test doubles without changing services.
+- **Interface Segregation:** budget and expense persistence use separate repository contracts.
+- **Dependency Inversion:** services receive repository ports; the application factory injects SQLite implementations.
 
-### Goal lifecycle state transitions
+### Budget state/alert transitions
 
-```mermaid
-stateDiagram-v2
-    [*] --> Active: Goal created
-    Active --> PendingCompletion: Progress reaches 100%
-    PendingCompletion --> Completed: User confirms
-    PendingCompletion --> Active: User declines / needs more work
-    Active --> [*]: Goal deleted
-    PendingCompletion --> [*]: Goal deleted
-    Completed --> [*]: Goal deleted
-```
-
-
-## Event and notification use-case flow (UC-10, UC-11)
-
-```mermaid
-sequenceDiagram
-    actor User
-    participant View as Events View
-    participant Controller as EventController
-    participant Service as EventService
-    participant EventRepo as SQLiteEventRepository
-    participant Scheduler as LocalTimeScheduler
-    participant NotificationRepo as SQLiteNotificationRepository
-    User->>View: Create or edit event + one reminder offset
-    View->>Controller: POST event and browser UTC offset
-    Controller->>Service: create/update(owner_id, event data)
-    Service->>Service: Validate title, device-local date-time and offset
-    Service->>EventRepo: Persist event + replace reminder atomically
-    EventRepo-->>Service: Saved event
-    Service-->>Controller: Event + past-date warning (if applicable)
-    Controller-->>View: Show event list / warning
-    loop Every 2 seconds while local server runs
-        Scheduler->>NotificationRepo: claim_due(now)
-        NotificationRepo-->>Scheduler: Newly fired reminders (once only)
-    end
-    User->>View: Open app / notification polling runs
-    View->>Controller: GET pending reminders
-    Controller->>NotificationRepo: list_unread_for_owner(owner_id)
-    NotificationRepo-->>Controller: Owned fired reminders
-    Controller-->>View: Render in-app banner / optional browser notification
-    View->>Controller: POST acknowledge(notification_id)
-    Controller->>NotificationRepo: mark_read(owner_id, id)
-```
-
-### Reminder persistence and lifecycle
-
-- A reminder is scheduled at `event_datetime - offset`. A None choice stores no active reminder.
-- Event edit cancels previous Scheduled rows and inserts at most one replacement Scheduled row. Removing the reminder cancels the pending row.
-- The scheduler claims only rows still in Scheduled state and changes them to Fired once; this prevents duplicate delivery from concurrent scheduler ticks.
-- Fired reminders remain unread until the authenticated owner acknowledges them. Every pending-list and acknowledgement operation scopes by owner ID.
-- Event deletion cascades to notification rows.
-- The local scheduler is started by `run.py`, and due reminders are also caught up on application requests. Browser notifications are best-effort while a page is open; guaranteed delivery with the browser and Python process both stopped requires a native background adapter and is not represented as implemented in this web prototype.
+- `Active` becomes `ThresholdReached` once spending reaches the configured threshold.
+- A later transition to the budget limit creates `OverBudget`; if both conditions are crossed in one expense mutation, only `OverBudget` is emitted.
+- Once an alert exists, expense edits/deletions do not clear alert history. Editing the budget resets its alert state and period-specific alert rows, as specified by BR-11.
+- Deleting a budget deletes its own alert rows but not associated expenses.

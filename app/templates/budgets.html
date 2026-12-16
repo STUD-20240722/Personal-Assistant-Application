@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Budgets · Personal Assistant{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><span class="eyebrow">FINANCE MANAGEMENT</span><h1>Budgets</h1><p class="muted">Set a spending limit for a date period and optionally a category. Currency: EGP.</p></div>
+  <a class="button button-secondary" href="{{ url_for('finance.finance_page') }}">Finance overview</a>
+</div>
+<div class="module-layout finance-layout">
+  <section class="panel form-panel module-form">
+    <h2>{{ 'Edit budget' if edit_id else 'New budget' }}</h2>
+    <p class="muted tiny">The alert threshold defaults to 80%. Only one budget can exist for the same period and category.</p>
+    {% if errors.get('_form') %}<div class="field-error form-error">{{ errors['_form'] }}</div>{% endif %}
+    <form method="post" action="{{ url_for('finance.edit_budget', budget_id=edit_id) if edit_id else url_for('finance.budgets_page') }}">
+      <label for="budget-start">Period start</label>
+      <input id="budget-start" type="date" name="period_start" required value="{{ form_data.get('period_start', '') }}">
+      {% if errors.get('period_start') %}<small class="field-error">{{ errors['period_start'] }}</small>{% endif %}
+
+      <label for="budget-end">Period end</label>
+      <input id="budget-end" type="date" name="period_end" required value="{{ form_data.get('period_end', '') }}">
+      {% if errors.get('period_end') %}<small class="field-error">{{ errors['period_end'] }}</small>{% endif %}
+
+      <label for="budget-category">Category <span class="optional">Optional · empty means all categories</span></label>
+      <input id="budget-category" name="category" maxlength="100" value="{{ form_data.get('category', '') }}" placeholder="e.g. Food">
+      {% if errors.get('category') %}<small class="field-error">{{ errors['category'] }}</small>{% endif %}
+
+      <label for="budget-amount">Budget amount (EGP)</label>
+      <input id="budget-amount" type="number" name="amount" min="0.01" step="0.01" required value="{{ form_data.get('amount', '') }}" placeholder="e.g. 3000">
+      {% if errors.get('amount') %}<small class="field-error">{{ errors['amount'] }}</small>{% endif %}
+
+      <label for="budget-threshold">Alert threshold (%)</label>
+      <input id="budget-threshold" type="number" name="alert_threshold" min="1" max="100" step="1" value="{{ form_data.get('alert_threshold', '80') }}" required>
+      {% if errors.get('alert_threshold') %}<small class="field-error">{{ errors['alert_threshold'] }}</small>{% endif %}
+
+      <div class="form-actions"><button class="button button-primary" type="submit">{{ 'Update budget' if edit_id else 'Save budget' }}</button>{% if edit_id %}<a class="button button-secondary" href="{{ url_for('finance.budgets_page') }}">Cancel</a>{% endif %}</div>
+    </form>
+  </section>
+
+  <section class="panel list-panel">
+    <div class="section-title"><div><h2>Your budgets</h2><p class="muted">Spending limit and calculated status</p></div><span class="count-pill">{{ budget_statuses|length }}</span></div>
+    {% if budget_statuses %}
+      <div class="finance-budget-list">
+      {% for status in budget_statuses %}
+        <article class="finance-budget-card finance-budget-row">
+          <div class="finance-budget-heading"><div><strong>{{ status.budget.category or 'All categories' }}</strong><small>{{ status.budget.period_start.strftime('%d %b %Y') }} – {{ status.budget.period_end.strftime('%d %b %Y') }}</small></div><span class="finance-state finance-state-{{ status.state.value|lower }}">{{ status.state.value|replace('_', ' ') }}</span></div>
+          <div class="finance-budget-numbers"><div><small>Budget</small><strong>{{ '%.2f'|format(status.budget.amount) }} EGP</strong></div><div><small>Spent</small><strong>{{ '%.2f'|format(status.total_expenses) }} EGP</strong></div><div><small>Remaining</small><strong>{{ '%.2f'|format(status.remaining) }} EGP</strong></div></div>
+          <div class="finance-progress-track"><div class="finance-progress-fill finance-progress-{{ status.state.value|lower }}" style="width: {{ [status.usage_percentage|float, 100]|min }}%"></div></div>
+          <div class="finance-budget-foot"><span>{{ '%.1f'|format(status.usage_percentage) }}% used</span><span>Alert at {{ status.budget.alert_threshold }}%</span></div>
+          <div class="record-actions finance-actions"><a href="{{ url_for('finance.edit_budget', budget_id=status.budget.id) }}">Edit</a><form method="post" action="{{ url_for('finance.delete_budget', budget_id=status.budget.id) }}" onsubmit="return confirm('Delete this budget? Its recorded expenses will be retained.')"><input type="hidden" name="confirmed" value="yes"><button class="link-danger" type="submit">Delete</button></form></div>
+        </article>
+      {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state compact"><span class="empty-icon">▤</span><strong>No budgets yet.</strong><span>Create a budget to monitor spending.</span></div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

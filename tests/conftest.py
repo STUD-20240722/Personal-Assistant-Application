@@ -63,3 +63,27 @@ def goal_dependencies(tmp_path: Path):
         "database": database, "users": users, "auth": auth, "owner": owner,
         "other": other, "repository": repository, "service": service,
     }
+
+
+@pytest.fixture
+def finance_dependencies(tmp_path: Path):
+    from app.repositories.sqlite_budget_repository import SQLiteBudgetRepository
+    from app.repositories.sqlite_expense_repository import SQLiteExpenseRepository
+    from app.services.budget_service import BudgetService
+    from app.services.expense_service import ExpenseService
+
+    database = Database(tmp_path / "test_finance.db")
+    database.initialize()
+    users = SQLiteUserRepository(database)
+    auth = AuthService(users, PBKDF2PasswordHasher())
+    owner = auth.register("finance-owner@example.com", "FinanceOwner123", "Finance Owner")
+    other = auth.register("finance-other@example.com", "FinanceOther123", "Finance Other")
+    budget_repository = SQLiteBudgetRepository(database)
+    expense_repository = SQLiteExpenseRepository(database)
+    budget_service = BudgetService(budget_repository, expense_repository)
+    expense_service = ExpenseService(expense_repository, budget_service)
+    return {
+        "database": database, "auth": auth, "owner": owner, "other": other,
+        "budget_repository": budget_repository, "expense_repository": expense_repository,
+        "budgets": budget_service, "expenses": expense_service,
+    }

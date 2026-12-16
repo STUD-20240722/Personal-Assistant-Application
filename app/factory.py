@@ -9,6 +9,7 @@ from app.controllers.dashboard_controller import DashboardController
 from app.controllers.scheduling_controller import SchedulingController
 from app.controllers.goal_controller import GoalController
 from app.controllers.event_controller import EventController
+from app.controllers.finance_controller import FinanceController
 from app.infrastructure.database import Database
 from app.infrastructure.password_hasher import PBKDF2PasswordHasher
 from app.repositories.sqlite_user_repository import SQLiteUserRepository
@@ -17,12 +18,16 @@ from app.repositories.sqlite_task_repository import SQLiteTaskRepository
 from app.repositories.sqlite_goal_repository import SQLiteGoalRepository
 from app.repositories.sqlite_event_repository import SQLiteEventRepository
 from app.repositories.sqlite_notification_repository import SQLiteNotificationRepository
+from app.repositories.sqlite_budget_repository import SQLiteBudgetRepository
+from app.repositories.sqlite_expense_repository import SQLiteExpenseRepository
 from app.services.auth_service import AuthService
 from app.services.conflict_service import ConflictService
 from app.services.scheduling_service import AppointmentService, TaskService
 from app.services.goal_service import GoalService
 from app.services.event_service import EventService
 from app.services.notification_service import NotificationService
+from app.services.budget_service import BudgetService
+from app.services.expense_service import ExpenseService
 from app.infrastructure.scheduler import LocalTimeScheduler
 
 
@@ -48,7 +53,11 @@ def create_app(test_config: dict | None = None) -> Flask:
     event_service = EventService(event_repository)
     notification_repository = SQLiteNotificationRepository(database)
     notification_service = NotificationService(notification_repository)
-    time_scheduler = LocalTimeScheduler(notification_service)
+    budget_repository = SQLiteBudgetRepository(database)
+    expense_repository = SQLiteExpenseRepository(database)
+    budget_service = BudgetService(budget_repository, expense_repository)
+    expense_service = ExpenseService(expense_repository, budget_service)
+    time_scheduler = LocalTimeScheduler(notification_service, budget_service)
 
     # Explicit composition keeps concrete infrastructure details out of controllers.
     app.extensions["database"] = database
@@ -65,6 +74,10 @@ def create_app(test_config: dict | None = None) -> Flask:
     app.extensions["notification_repository"] = notification_repository
     app.extensions["notification_service"] = notification_service
     app.extensions["time_scheduler"] = time_scheduler
+    app.extensions["budget_repository"] = budget_repository
+    app.extensions["expense_repository"] = expense_repository
+    app.extensions["budget_service"] = budget_service
+    app.extensions["expense_service"] = expense_service
 
     @app.before_request
     def load_authenticated_user():
@@ -84,6 +97,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     app.register_blueprint(SchedulingController(appointment_service, task_service).blueprint)
     app.register_blueprint(GoalController(goal_service).blueprint)
     app.register_blueprint(EventController(event_service, notification_service).blueprint)
+    app.register_blueprint(FinanceController(budget_service, expense_service).blueprint)
 
     @app.route("/health")
     def health():

@@ -84,3 +84,45 @@ def test_goal_and_progress_history_survive_database_reopen(tmp_path):
     assert loaded_goal.current_progress == 12
     assert len(history) == 1
     assert history[0].amount == 12
+
+
+def test_budget_expense_and_alert_survive_database_reopen(tmp_path):
+    from datetime import date, datetime, timezone
+    from decimal import Decimal
+
+    from app.repositories.sqlite_budget_repository import SQLiteBudgetRepository
+    from app.repositories.sqlite_expense_repository import SQLiteExpenseRepository
+    from app.services.budget_service import BudgetService
+    from app.services.expense_service import ExpenseService
+
+    path = tmp_path / "finance-persistence.db"
+    first_database = Database(path)
+    first_database.initialize()
+    users = SQLiteUserRepository(first_database)
+    auth = AuthService(users, PBKDF2PasswordHasher())
+    user = auth.register("finance-persist@example.com", "PersistFinance123", "Finance Persist")
+    budget_repo = SQLiteBudgetRepository(first_database)
+    expense_repo = SQLiteExpenseRepository(first_database)
+    budget_service = BudgetService(budget_repo, expense_repo)
+    expense_service = ExpenseService(expense_repo, budget_service)
+
+    budget = budget_service.create(
+        user.id, date(2026, 12, 1), date(2026, 12, 31), "1000", None, 80
+    )
+    result = expense_service.create(
+        user.id, "1000", date(2026, 12, 15), "Food",
+        now=datetime(2026, 12, 15, 12, tzinfo=timezone.utc),
+    )
+    assert result.alerts
+
+    reopened = Database(path)
+    reopened.initialize()
+    restored_budget_repo = SQLiteBudgetRepository(reopened)
+    restored_expense_repo = SQLiteExpenseRepository(reopened)
+    restored_budgets = BudgetService(restored_budget_repo, restored_expense_repo)
+    restored_expenses = ExpenseService(restored_expense_repo, restored_budgets)
+
+    assert restored_budgets.status(user.id, budget.id).total_expenses == Decimal("1000")
+    assert restored_budgets.status(user.id, budget.id).remaining == Decimal("0")
+    assert restored_expenses.get(user.id, result.expense.id).amount == Decimal("1000")
+    assert len(restored_budgets.alerts(user.id)) == 1

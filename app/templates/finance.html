@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Finance · Personal Assistant{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><span class="eyebrow">PERSONAL FINANCE</span><h1>Finance</h1><p class="muted">Keep your budgets and everyday spending in one place. All amounts are in EGP.</p></div>
+  <div class="heading-actions">
+    <a class="button button-secondary" href="{{ url_for('finance.budgets_page') }}">Manage budgets</a>
+    <a class="button button-primary" href="{{ url_for('finance.expenses_page') }}">Add expense</a>
+  </div>
+</div>
+
+<div class="finance-shortcuts">
+  <a class="panel finance-shortcut" href="{{ url_for('finance.budgets_page') }}"><span class="finance-shortcut-icon">▤</span><strong>Budgets</strong><small>Create and manage spending limits</small></a>
+  <a class="panel finance-shortcut" href="{{ url_for('finance.expenses_page') }}"><span class="finance-shortcut-icon">＋</span><strong>Expenses</strong><small>Record and review spending</small></a>
+  <a class="panel finance-shortcut" href="{{ url_for('finance.budget_status_page') }}"><span class="finance-shortcut-icon">◔</span><strong>Budget status</strong><small>Review usage and alerts</small></a>
+</div>
+
+{% if alerts %}
+<section class="panel finance-alert-panel">
+  <div class="section-title"><div><h2>Recent budget alerts</h2><p class="muted">Alerts are deduplicated for each budget period.</p></div><span class="count-pill">{{ alerts|length }}</span></div>
+  {% for alert in alerts %}
+    <div class="finance-alert finance-alert-{{ alert.alert_type.value|lower }}">
+      <strong>{{ 'Over-budget alert' if alert.alert_type.value == 'OverBudget' else 'Budget threshold reached' }}</strong>
+      <span>{% if alert.category %}{{ alert.category }} · {% endif %}{{ alert.period_start.strftime('%d %b %Y') }} – {{ alert.period_end.strftime('%d %b %Y') }}</span>
+      <time>{{ alert.created_at.strftime('%d %b %Y · %H:%M') }}</time>
+    </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+<section class="panel finance-overview-panel">
+  <div class="section-title"><div><h2>Budget overview</h2><p class="muted">Actual expense totals are recalculated after every expense change.</p></div><a class="text-link" href="{{ url_for('finance.budget_status_page') }}">View status</a></div>
+  {% if budget_statuses %}
+    <div class="finance-budget-grid">
+      {% for status in budget_statuses %}
+        <article class="finance-budget-card">
+          <div class="finance-budget-heading"><div><strong>{{ status.budget.category or 'All categories' }}</strong><small>{{ status.budget.period_start.strftime('%d %b %Y') }} – {{ status.budget.period_end.strftime('%d %b %Y') }}</small></div><span class="finance-state finance-state-{{ status.state.value|lower }}">{{ status.state.value|replace('_', ' ') }}</span></div>
+          <div class="finance-budget-numbers"><div><small>Spent</small><strong>{{ '%.2f'|format(status.total_expenses) }} EGP</strong></div><div><small>Remaining</small><strong>{{ '%.2f'|format(status.remaining) }} EGP</strong></div></div>
+          <div class="finance-progress-track"><div class="finance-progress-fill finance-progress-{{ status.state.value|lower }}" style="width: {{ [status.usage_percentage|float, 100]|min }}%"></div></div>
+          <div class="finance-budget-foot"><span>{{ '%.1f'|format(status.usage_percentage) }}% used</span><span>Limit: {{ '%.2f'|format(status.budget.amount) }} EGP</span></div>
+          <a href="{{ url_for('finance.budgets_page') }}" class="finance-card-link">Manage budget</a>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-state compact"><span class="empty-icon">▤</span><strong>No budgets yet.</strong><span>Create a spending limit to start monitoring your expenses.</span><a href="{{ url_for('finance.budgets_page') }}">Create your first budget</a></div>
+  {% endif %}
+</section>
+
+<section class="panel finance-recent-panel">
+  <div class="section-title"><div><h2>Recent expenses</h2><p class="muted">Your latest recorded transactions</p></div><a class="text-link" href="{{ url_for('finance.expenses_page') }}">View history</a></div>
+  {% if recent_expenses %}
+    <div class="finance-expense-table-wrap"><table class="finance-table"><thead><tr><th>Date</th><th>Category</th><th>Description</th><th class="amount-cell">Amount</th></tr></thead><tbody>
+    {% for expense in recent_expenses %}<tr><td>{{ expense.expense_date.strftime('%d %b %Y') }}</td><td>{{ expense.category }}</td><td>{{ expense.description or '—' }}</td><td class="amount-cell">{{ '%.2f'|format(expense.amount) }} EGP</td></tr>{% endfor %}
+    </tbody></table></div>
+  {% else %}
+    <div class="empty-state compact"><span class="empty-icon">＋</span><strong>No expenses found.</strong><span>Record your first expense to see your spending here.</span><a href="{{ url_for('finance.expenses_page') }}">Log your first expense</a></div>
+  {% endif %}
+</section>
+{% endblock %}

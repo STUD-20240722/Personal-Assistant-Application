@@ -17,7 +17,7 @@ class Budget:
     def validate(self) -> None:
         if self.period_end < self.period_start:
             raise ValueError("Budget end date must not be before start date.")
-        if self.amount <= 0:
+        if not self.amount.is_finite() or self.amount <= 0:
             raise ValueError("Budget must be > 0")
         if not 1 <= self.alert_threshold <= 100:
             raise ValueError("Alert threshold must be between 1 and 100.")

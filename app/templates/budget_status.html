@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Budget Status · Personal Assistant{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><span class="eyebrow">FINANCE OVERVIEW</span><h1>Budget status</h1><p class="muted">Actual expenses, remaining amounts, usage percentage and alerts.</p></div>
+  <div class="heading-actions"><a class="button button-secondary" href="{{ url_for('finance.budgets_page') }}">Manage budgets</a><a class="button button-primary" href="{{ url_for('finance.expenses_page') }}">Add expense</a></div>
+</div>
+<section class="panel finance-status-panel">
+  {% if budget_statuses %}
+    <div class="finance-budget-grid">
+      {% for status in budget_statuses %}
+        <article class="finance-budget-card">
+          <div class="finance-budget-heading"><div><strong>{{ status.budget.category or 'All categories' }}</strong><small>{{ status.budget.period_start.strftime('%d %b %Y') }} – {{ status.budget.period_end.strftime('%d %b %Y') }}</small></div><span class="finance-state finance-state-{{ status.state.value|lower }}">{{ status.state.value|replace('_', ' ') }}</span></div>
+          <div class="finance-status-metrics">
+            <div><small>Budget</small><strong>{{ '%.2f'|format(status.budget.amount) }} EGP</strong></div>
+            <div><small>Total expenses</small><strong>{{ '%.2f'|format(status.total_expenses) }} EGP</strong></div>
+            <div><small>Remaining</small><strong>{{ '%.2f'|format(status.remaining) }} EGP</strong></div>
+            <div><small>Usage</small><strong>{{ '%.1f'|format(status.usage_percentage) }}%</strong></div>
+          </div>
+          <div class="finance-progress-track"><div class="finance-progress-fill finance-progress-{{ status.state.value|lower }}" style="width: {{ [status.usage_percentage|float, 100]|min }}%"></div></div>
+          <div class="finance-budget-foot"><span>Alert threshold: {{ status.budget.alert_threshold }}%</span><span>{{ 'Current period' if status.is_current_period else ('Upcoming' if status.budget.period_start > today else 'Period ended') }}</span></div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-state"><span class="empty-icon">▤</span><strong>No active budget.</strong><span>Create a budget to see its status and spending alerts.</span><a href="{{ url_for('finance.budgets_page') }}">Create a budget</a></div>
+  {% endif %}
+</section>
+{% if alerts %}
+<section class="panel finance-alert-panel"><div class="section-title"><div><h2>Budget alert history</h2><p class="muted">One alert of each applicable type per period; editing a budget resets alert deduplication.</p></div></div>
+  {% for alert in alerts %}<div class="finance-alert finance-alert-{{ alert.alert_type.value|lower }}"><strong>{{ 'Over-budget' if alert.alert_type.value == 'OverBudget' else 'Threshold reached' }}</strong><span>{% if alert.category %}{{ alert.category }} · {% endif %}{{ alert.period_start.strftime('%d %b %Y') }} – {{ alert.period_end.strftime('%d %b %Y') }}</span><time>{{ alert.created_at.strftime('%d %b %Y · %H:%M') }}</time></div>{% endfor %}
+</section>
+{% endif %}
+{% endblock %}

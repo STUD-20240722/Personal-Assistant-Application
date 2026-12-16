@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Expenses · Personal Assistant{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><span class="eyebrow">FINANCE MANAGEMENT</span><h1>Expenses</h1><p class="muted">Record and review spending. Amounts are stored in EGP.</p></div>
+  <a class="button button-secondary" href="{{ url_for('finance.finance_page') }}">Finance overview</a>
+</div>
+<div class="module-layout finance-layout">
+  <section class="panel form-panel module-form">
+    <h2>{{ 'Edit expense' if edit_id else 'New expense' }}</h2>
+    {% if errors.get('_form') %}<div class="field-error form-error">{{ errors['_form'] }}</div>{% endif %}
+    <form method="post" action="{{ url_for('finance.edit_expense', expense_id=edit_id) if edit_id else url_for('finance.expenses_page') }}">
+      <label for="expense-amount">Amount (EGP)</label>
+      <input id="expense-amount" type="number" name="amount" min="0.01" step="0.01" required value="{{ form_data.get('amount', '') }}" placeholder="e.g. 150">
+      {% if errors.get('amount') %}<small class="field-error">{{ errors['amount'] }}</small>{% endif %}
+
+      <label for="expense-date">Date</label>
+      <input id="expense-date" type="date" name="expense_date" required value="{{ form_data.get('expense_date', '') }}">
+      {% if errors.get('expense_date') %}<small class="field-error">{{ errors['expense_date'] }}</small>{% endif %}
+
+      <label for="expense-category">Category</label>
+      <input id="expense-category" name="category" required maxlength="100" value="{{ form_data.get('category', '') }}" placeholder="e.g. Food, Transport">
+      {% if errors.get('category') %}<small class="field-error">{{ errors['category'] }}</small>{% endif %}
+
+      <label for="expense-description">Description <span class="optional">Optional</span></label>
+      <textarea id="expense-description" name="description" rows="3" maxlength="2000" placeholder="What was this expense for?">{{ form_data.get('description', '') }}</textarea>
+      {% if errors.get('description') %}<small class="field-error">{{ errors['description'] }}</small>{% endif %}
+
+      <div class="form-actions"><button class="button button-primary" type="submit">{{ 'Update expense' if edit_id else 'Record expense' }}</button>{% if edit_id %}<a class="button button-secondary" href="{{ url_for('finance.expenses_page') }}">Cancel</a>{% endif %}</div>
+    </form>
+  </section>
+
+  <section class="panel list-panel">
+    <div class="section-title"><div><h2>Expense history</h2><p class="muted">Filter by period and category</p></div><span class="count-pill">{{ expenses|length }}</span></div>
+    <form class="filter-grid finance-filters" method="get" action="{{ url_for('finance.expenses_page') }}">
+      <div><label for="filter-start">From</label><input id="filter-start" type="date" name="start_date" value="{{ filters.start_date }}"></div>
+      <div><label for="filter-end">To</label><input id="filter-end" type="date" name="end_date" value="{{ filters.end_date }}"></div>
+      <div><label for="filter-category">Category</label><input id="filter-category" name="category" value="{{ filters.category }}" placeholder="All categories"></div>
+      <button class="button button-secondary" type="submit">Apply filters</button>
+    </form>
+    <div class="finance-total-line"><span>Total for selected records</span><strong>{{ '%.2f'|format(total) }} EGP</strong></div>
+    {% if expenses %}
+      <div class="finance-expense-list">
+      {% for expense in expenses %}
+        <article class="finance-expense-row">
+          <div class="finance-expense-date">{{ expense.expense_date.strftime('%d') }}<small>{{ expense.expense_date.strftime('%b %Y') }}</small></div>
+          <div class="finance-expense-main"><strong>{{ expense.category }}</strong>{% if expense.description %}<small>{{ expense.description }}</small>{% endif %}</div>
+          <strong class="finance-expense-amount">{{ '%.2f'|format(expense.amount) }} EGP</strong>
+          <div class="record-actions finance-expense-actions"><a href="{{ url_for('finance.edit_expense', expense_id=expense.id) }}">Edit</a><form method="post" action="{{ url_for('finance.delete_expense', expense_id=expense.id) }}" onsubmit="return confirm('Permanently delete this expense?')"><input type="hidden" name="confirmed" value="yes"><button type="submit" class="link-danger">Delete</button></form></div>
+        </article>
+      {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state compact"><span class="empty-icon">＋</span><strong>{% if filters.start_date or filters.end_date or filters.category %}No expenses found.{% else %}No expenses yet.{% endif %}</strong><span>{% if filters.start_date or filters.end_date or filters.category %}No records match these filters. Adjust them and try again.{% else %}Record your first expense to begin tracking spending.{% endif %}</span><a href="{{ url_for('finance.expenses_page') }}">{% if filters.start_date or filters.end_date or filters.category %}Reset filters{% else %}Log your first expense{% endif %}</a></div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -35,34 +35,49 @@ Automated checks in `tests/` have been executed in the build environment; see RE
 
 The appointment and task forms submit the browser's current UTC offset with each `datetime-local` value. Test on the same device/time zone used to run the local application.
 
+## Stage 4 — goals and progress (FR-13 / FR-14)
 
-## Stage 4 — goals and progress
+1. Create a goal with a numeric target of 100; verify it is created with status Active and 0% progress.
+2. Record progress of 50; verify the displayed percentage is 50% and a progress-history entry is added.
+3. Record enough progress to reach 100%; verify the goal enters Pending Completion and asks for confirmation.
+4. Choose **Keep active**; verify it returns to Active. Record progress to 100% again and choose **Confirm completion**; verify status Completed.
+5. Delete a goal with history after accepting the confirmation; verify the goal and all progress history are removed.
+6. Try a progress value that is negative, non-numeric or exceeds the target; verify it is rejected and not stored.
 
-| ID | Steps | Expected result | Result |
-|---|---|---|---|
-| MT-11 | Open Goals; create a goal with title and target value 100 | Goal appears as Active at 0% | Not run in build environment |
-| MT-12 | Record progress increment 50 | Current progress is 50 / 100 and percentage is 50%; history contains +50 | Not run in build environment |
-| MT-13 | Record another 50 | Goal enters Pending completion and asks for confirmation | Not run in build environment |
-| MT-14 | Confirm completion | Goal state changes to Completed | Not run in build environment |
-| MT-15 | Reach 100%, then choose Keep active | Goal returns to Active; after increasing target, progress can continue | Not run in build environment |
-| MT-16 | Create date-only goal with a past target date | Elapsed-time progress is 100% and completion prompt appears once | Not run in build environment |
-| MT-17 | Create goal, record progress, delete with browser confirmation | Goal and all associated progress history are permanently deleted | Not run in build environment |
-| MT-18 | Log in as another user and attempt to open the goal using its URL/ID | Other user receives not-found behavior and cannot see the goal/history | Not run in build environment |
-| MT-19 | Restart application and revisit Goals | Goals and progress history persist | Not run in build environment |
+## Stage 5 — events and reminders (FR-15 / FR-16)
 
-## Stage 5 — events and reminders (AT-15, AT-16)
+1. Create an event with title, date/time, location and description; verify it appears in chronological order.
+2. Create an event with no reminder, then events with 5-minute, 1-hour and 1-day reminder offsets; verify the selected single offset is shown.
+3. Edit an event date/time and reminder offset; verify its old scheduled reminder is cancelled and exactly one replacement is scheduled.
+4. Remove the reminder by editing the event and selecting **No notification**; verify the previous scheduled reminder is cancelled.
+5. Delete an event after confirming; verify the event and its reminder are removed/cancelled.
+6. Allow a reminder time to pass while the application process is running; verify a local/in-app reminder is shown once and can be dismissed/read.
 
-| ID | Steps | Expected result | Result |
-|---|---|---|---|
-| MT-20 | Open Events and create an event with title, date/time, location and description | Event is saved and appears in chronological order | Not run in build environment |
-| MT-21 | Create an event with No notification | Event is saved; no notification row is created | Not run in build environment |
-| MT-22 | Create an event with a 1 hour reminder and inspect the `notifications` table | Exactly one Scheduled reminder exists, with `offset_minutes = 60` and a scheduled time one hour before the event | Not run in build environment |
-| MT-23 | Edit the event and change reminder from 1 hour to 5 minutes | Previous Scheduled row becomes Cancelled and one replacement Scheduled row uses `offset_minutes = 5` | Not run in build environment |
-| MT-24 | Edit the event and select No notification | Pending reminder is cancelled; no replacement reminder is created | Not run in build environment |
-| MT-25 | Create an event whose reminder becomes due in a few seconds while `python run.py` remains running | Scheduler marks it Fired once; an in-app banner appears; browser Notification API also presents it if permission is granted and page remains open | Not run in build environment |
-| MT-26 | Close browser while leaving local server running until reminder is due; then reopen | The fired, unread reminder is displayed in-app on next visit | Not run in build environment |
-| MT-27 | Delete an event with confirmation | Event and its associated notification rows are permanently removed | Not run in build environment |
-| MT-28 | Sign in as another user and query pending notifications or acknowledge the first user's notification ID | No private reminder is returned or acknowledged | Not run in build environment |
-| MT-29 | Create an event in the past | Warning appears, but event is saved (UC-10 alternate flow A1) | Not run in build environment |
+## Stage 6 — budgets and expenses (FR-17 through FR-21)
 
-**Platform note:** The local scheduler runs while the Python process launched by `python run.py` is running. Browser Notification API delivery requires an open page. Reminders due while the browser is closed but the server is running are persisted and shown in-app when the user returns. Guaranteed OS-native delivery while both the browser and local server are stopped requires a native/background adapter and is not claimed by this web prototype.
+1. Open **Finance → Budgets**. Create a budget for 1–31 December 2026, all categories, EGP 1,000 and threshold 80%. Verify it appears with 0 spent, EGP 1,000 remaining and 0% usage.
+2. Try creating the same period and category again. Verify the duplicate is rejected. Create a Food budget for the same period to confirm different categories are allowed.
+3. Try an amount of `-50` (AT-17). Verify the error **Budget must be > 0** appears and no budget is stored. Also try zero and an alert threshold outside 1–100.
+4. Record an expense of EGP 50 for Food on 15 December (AT-18). Verify the expense is saved and the applicable budget total changes to EGP 50.
+5. Edit that expense from EGP 50 to EGP 80 (AT-19). Verify the amount and every affected budget status are recalculated. Delete the expense and verify totals are recalculated again.
+6. With a budget of EGP 1,000 and recorded expenses totaling EGP 400, open **Budget Status** (AT-20). Verify total spent = EGP 400, remaining = EGP 600 and usage = 40%.
+7. Test threshold alert: for an EGP 1,000 budget with 80% threshold, record expenses totaling EGP 800. Verify one Threshold alert is generated. Add another expense without editing the budget; verify the same alert is not duplicated.
+8. Test over-budget priority (AT-21): set spending to EGP 790 and then add EGP 210. Verify one OverBudget alert is generated and a Threshold alert is suppressed for that same crossing transaction.
+9. Test alert severity transition: reach the threshold in one transaction, then exceed the budget in a later transaction. Verify the later OverBudget alert can be generated once and is not downgraded by later recalculations.
+10. Edit the budget and verify its alert state/history is reset, then re-evaluate the current spending against the edited threshold/amount.
+11. Delete a budget with expenses. Verify the budget and its alerts are removed but the expense records remain visible in Expense History as unbudgeted records.
+12. Register a second user and verify that the second user cannot read, edit or delete the first user's budgets, expenses or alerts.
+13. Stop and restart the Flask process; verify budget, expense and alert records persist.
+
+### AT-21 interpretation note
+
+The provided AT-21 example adds EGP 210 to EGP 790 against EGP 1,000, which reaches exactly 100%. The glossary and FR-21 say over-budget means spending exceeds the budget, but AT-21 expects OverBudget at exactly the limit. The current implementation follows the explicit AT-21 acceptance example (`spent >= budget amount`). Record this interpretation in the report if the assessor asks about the discrepancy.
+
+## Stage 7 — dashboard, summaries and final acceptance
+
+- AT-22: create one appointment, one task, one active goal and one current budget. Verify all four fixed dashboard sections show the correct information and navigation links.
+- AT-23: record expenses in two months; filter for Month 1 and verify only Month 1 expenses contribute to the summary.
+- AT-24: enter data in each module, stop and restart the app, and verify all records remain.
+- AT-25: submit a form with one invalid field and other valid values; verify the field-specific error appears and valid input is retained.
+
+Manual result status: **Not yet run on the user's target machine.** Record Pass/Fail and attach browser screenshots before submission.
