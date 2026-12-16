@@ -17,6 +17,8 @@ class Goal:
     status: GoalStatus = GoalStatus.ACTIVE
     # BR-14 needs a start date when a goal is date-targeted only.
     start_date: date = field(default_factory=date.today)
+    # Internal acknowledgement prevents repeating a declined date-only completion prompt.
+    completion_prompt_dismissed: bool = False
 
     def __post_init__(self) -> None:
         if not self.title.strip():
@@ -27,6 +29,8 @@ class Goal:
             raise ValueError("Target value must be greater than zero.")
         if self.current_progress < 0:
             raise ValueError("Progress cannot be negative.")
+        if self.target_value is not None and self.current_progress > self.target_value:
+            raise ValueError("Progress cannot exceed the target value.")
 
     def calculate_percentage(self, today: date | None = None) -> float:
         if self.target_value is not None:

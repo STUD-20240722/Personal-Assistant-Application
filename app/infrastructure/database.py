@@ -35,3 +35,9 @@ class Database:
         sql = Path(schema_path).read_text(encoding="utf-8")
         with self.connection() as connection:
             connection.executescript(sql)
+            # Lightweight forward-only migration for users who created the Stage 1/3 DB.
+            goal_columns = {row["name"] for row in connection.execute("PRAGMA table_info(goals)")}
+            if "completion_prompt_dismissed" not in goal_columns:
+                connection.execute(
+                    "ALTER TABLE goals ADD COLUMN completion_prompt_dismissed INTEGER NOT NULL DEFAULT 0"
+                )

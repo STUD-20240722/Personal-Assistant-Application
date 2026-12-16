@@ -3,6 +3,9 @@
 from abc import ABC, abstractmethod
 from datetime import datetime
 
+from app.models.goal import Goal
+from app.models.goal_progress import GoalProgress
+
 from app.models.appointment import Appointment
 from app.models.task import Task
 from app.models.user import User
@@ -65,3 +68,28 @@ class PasswordHasherPort(ABC):
 
     @abstractmethod
     def verify(self, raw_password: str, password_hash: str) -> bool: ...
+
+
+class GoalRepositoryPort(ABC):
+    """Persistence contract for goals and their progress history."""
+
+    @abstractmethod
+    def add(self, goal: Goal) -> Goal: ...
+
+    @abstractmethod
+    def find_by_id(self, owner_id: str, goal_id: str) -> Goal | None: ...
+
+    @abstractmethod
+    def list_for_owner(self, owner_id: str) -> list[Goal]: ...
+
+    @abstractmethod
+    def update(self, goal: Goal) -> Goal: ...
+
+    @abstractmethod
+    def delete(self, owner_id: str, goal_id: str) -> None: ...
+
+    @abstractmethod
+    def record_progress(self, goal: Goal, progress: GoalProgress) -> Goal: ...
+
+    @abstractmethod
+    def list_progress(self, owner_id: str, goal_id: str) -> list[GoalProgress]: ...

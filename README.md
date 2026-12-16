@@ -1,12 +1,13 @@
 # Personal Assistant Application — Working Prototype
 
 A local-first Python web prototype based on the supplied **Personal Assistant Application** specification.
-The project currently includes the Stage 1 foundation, account/profile/security flows, record ownership for
-implemented scheduling repositories, and working appointment/task management with scheduling conflict warnings.
+The project currently includes the Stage 1 foundation, account/profile/security flows, record-level ownership for
+implemented repositories, appointment/task management with scheduling conflict warnings, and goal management
+with progress history and completion confirmation. The Dashboard now displays active goal progress.
 
-> **Current boundary:** Goals, events and reminders, budgets and expenses, live dashboard aggregation and
-> filtered summaries remain for later stages. Their initial domain/schema definitions are present, but their
-> full feature workflows are not yet exposed.
+> **Current boundary:** Events and reminders, budgets and expenses, full dashboard aggregation and filtered
+> summaries remain for later stages. Their initial domain/schema definitions are present, but their complete
+> feature workflows are not yet exposed.
 
 ## 1. Technology
 
@@ -52,31 +53,37 @@ python -m pytest -v
 The current automated suite covers:
 
 - AT-01–AT-04 registration, authentication, profile updates and password changes
-- AT-05 ownership isolation for appointments and tasks
+- AT-05 owner isolation for appointment/task records and goal records/history
 - AT-06–AT-08 appointment validation, date filtering and confirmed deletion
 - AT-09–AT-11 task enum values, status updates and filters
 - AT-12 task/appointment conflict warnings and explicit overrides
+- AT-13 goal deletion cascades to progress history
+- AT-14 numeric goal progress percentage calculation (50 / 100 = 50%)
+- Goal completion confirmation, date-only goal progress and owner isolation
 - SQLite persistence, schedule-item inheritance, schema constraints and cascade/retention rules
 - optional Flask route/integration checks (automatically skipped if Flask is not installed)
 
-The remaining Section 10 acceptance tests will be added as Goals, Events, Finance, Dashboard and Summaries are implemented.
+The remaining Section 10 acceptance tests AT-15 through AT-25 will be added as Events, Finance, Dashboard and Summaries are implemented.
 
 ## 4. Current requirement implementation map
 
-| Specification | Stage 1 implementation |
+| Specification | Current implementation |
 |---|---|
 | FR-01 | Registration, unique normalized email, password policy and display name |
 | FR-02 | Login, server-side session and generic authentication error |
 | FR-03 | View/update own display name |
 | FR-04 | Verify current password, validate/hash new password; session retained |
-| FR-05 | Appointment/task repositories enforce owner scoping in every read, update and delete; remaining feature repositories will follow the same contract |
+| FR-05 | Appointment, task and goal repositories enforce owner scoping in every read, update and delete; future feature repositories will use the same contract |
 | FR-06–FR-12 | Appointment/task CRUD, appointment date filters and calendar agenda, task enum/status filters, and schedule conflict warnings with explicit override |
-| FR-24 | SQLite-backed account, appointment and task data persists across process restarts |
+| FR-13 | Goal CRUD; deleting a goal cascade-deletes all its progress history |
+| FR-14 | Add progress, calculate percentages for numeric/date-only targets, prompt at 100% and record completion decision |
+| FR-22 (partial) | Dashboard displays active and pending-completion goal progress; other three sections are not yet connected |
+| FR-24 | SQLite-backed account, appointment, task, goal and progress data persists across process restarts |
 | FR-25 | Boundary validation in account use cases; field-level errors retain submitted form values |
 | C-01 | SQLite file persistence |
 | C-02 / NFR-04 | Salted PBKDF2-HMAC-SHA256 password hashes |
 | C-03 | Validation in service boundary and SQLite constraints |
-| C-06 / NFR-05 | Owner foreign keys; implemented appointment/task repository queries include `owner_id` in read/update/delete predicates |
+| C-06 / NFR-05 | Owner foreign keys; appointment, task and goal repository operations include `owner_id` in read/update/delete predicates |
 | C-07 / NFR-06 | Same login error for unknown email and incorrect password |
 | C-13 / NFR-07 | Core dependencies run locally; no external service is required |
 | C-14 / NFR-14 | No personal or financial data is transmitted to third parties |
@@ -102,7 +109,11 @@ into `AuthService`; controllers depend on the service rather than SQL statements
 goal status and event notification offsets to the values in the PDF.
 
 `GoalProgress` is represented as a separate entity because the specification requires progress history and
-cascade deletion. The `Goal` model includes `start_date` to calculate date-only goal progress under BR-14.
+cascade deletion. `GoalService` owns UC-08/UC-09 and depends on `GoalRepositoryPort`; the SQLite repository
+scopes every read/write to `owner_id` and writes a progress increment plus its history row atomically. The `Goal`
+model includes `start_date` to calculate date-only goal progress under BR-14. An internal
+`completion_prompt_dismissed` flag prevents the date-only completion prompt from reappearing after a user declines;
+`Database.initialize()` migrates an existing Stage 1/3 database to add this column without deleting records.
 `Budget.category_key` makes the “all categories” case participate in SQLite's uniqueness rule, even when the
 optional category is NULL. Expenses deliberately have no budget foreign key so deleting a budget retains expenses.
 
@@ -209,7 +220,19 @@ classDiagram
 8. Stop and restart the application; log in again and verify the account remains available.
 9. Attempt login with an unknown email and with a wrong password; the user-facing error must be identical.
 
-## 10. Known prototype limitations
+## 10. Goals manual smoke test
+
+1. Sign in and open **Goals**. Create a goal with a title and numeric target value of `100`; confirm its initial progress is `0%`.
+2. Record progress of `50`; confirm the displayed current value is `50 / 100` and the percentage is `50%`.
+3. Open the progress history and confirm the `+50` entry appears.
+4. Record another `50`; confirm that the goal enters **Pending completion** and asks whether it is complete.
+5. Choose **Keep active**; confirm the goal returns to Active. Edit the target to `150`, record `50`, and confirm progress continues without losing its existing value.
+6. Create a date-only goal with a target date in the past. Confirm the elapsed-time calculation is `100%` and the completion prompt appears. Choose **Keep active** and confirm it is not prompted repeatedly.
+7. Create another goal, add progress, and delete it after the browser confirmation. Confirm its progress history is also deleted.
+8. Sign in as a second user and confirm the first user's goals and progress history are not visible or accessible.
+9. Restart the app and verify goals and progress history remain.
+
+## 11. Known prototype limitations
 
 - The Flask adapter requires installation from `requirements.txt`. The build environment used to generate this package did not have Flask installed and could not reach the package index, so Flask route execution was not run here. The framework-independent domain, service, repository and SQLite tests are runnable independently.
 - This is a prototype foundation, not a production deployment. Before public deployment, add CSRF protection, HTTPS, secure environment configuration, request throttling and a production WSGI server.
@@ -217,8 +240,6 @@ classDiagram
 
 ## Current implementation status
 
-Stage 1 (application foundation), Stage 2 (ownership enforcement for the repositories currently implemented), and Stage 3 (appointments/tasks/conflict detection) are implemented. The current source suite has 29 passing tests in the build environment; Flask route tests are included but were skipped there because Flask was not installed in that environment.
+Stages 1–4 are implemented for the current feature set: application foundation, owner-scoped repositories, appointments/tasks/conflict detection, and goals/progress tracking. Events, finance, full dashboard aggregation and summaries are still planned. The framework-independent suite is runnable with pytest. Flask web integration tests are included but may be skipped in an environment where Flask is not installed.
 
-After launching the app, use **Appointments** and **Tasks** in the top navigation. Scheduling conflict checks are advisory: the app will display matching commitments and require an explicit **Save anyway** action before persisting a conflicting appointment or task.
-
-Stage 4 (Goals), Stage 5 (Events/reminders), Stage 6 (Budgets/expenses), and Stage 7 (live dashboard and summaries) remain to be implemented. The schema includes their planned tables, but those screens and use cases are not yet complete.
+After launching the app, use **Appointments**, **Tasks** and **Goals** in the top navigation. Scheduling conflict checks are advisory: the app displays matching commitments and requires an explicit **Save anyway** action before persisting a conflicting appointment or task. Goals support numeric targets, date-only progress, progress history, an explicit completion decision and permanent deletion with cascade removal of progress records.

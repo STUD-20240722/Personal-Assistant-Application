@@ -16,7 +16,16 @@
   </section>
   <section class="panel dashboard-card">
     <div class="card-heading"><span class="icon-tile amber">◎</span><div><h2>Active goals</h2><p class="muted">Progress toward your goals</p></div></div>
-    <div class="empty-state"><span class="empty-icon">✳</span><strong>No active goals.</strong><span>Your goals and progress will appear here.</span><small>Goal management · Stage 4</small></div>
+    {% if sections.active_goals %}
+      <div class="dashboard-goal-list">
+        {% for card in sections.active_goals %}
+          <div class="dashboard-goal-row"><div><strong>{{ card.goal.title }}</strong><span>{{ card.percentage|round(0)|int }}% complete</span></div><div class="goal-progress-track"><div class="goal-progress-fill" style="width: {{ card.percentage }}%"></div></div></div>
+        {% endfor %}
+        <a class="dashboard-module-link" href="{{ url_for('goals.goals_page') }}">View all goals →</a>
+      </div>
+    {% else %}
+      <div class="empty-state"><span class="empty-icon">✳</span><strong>No active goals.</strong><span>Your goals and progress will appear here.</span><small><a href="{{ url_for('goals.goals_page') }}">Create your first goal</a></small></div>
+    {% endif %}
   </section>
   <section class="panel dashboard-card">
     <div class="card-heading"><span class="icon-tile green">₤</span><div><h2>Budget status</h2><p class="muted">Your spending at a glance</p></div></div>

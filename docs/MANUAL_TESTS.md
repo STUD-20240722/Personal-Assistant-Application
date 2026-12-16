@@ -34,3 +34,18 @@ Automated checks in `tests/` have been executed in the build environment; see RE
 ## Browser/time-zone note
 
 The appointment and task forms submit the browser's current UTC offset with each `datetime-local` value. Test on the same device/time zone used to run the local application.
+
+
+## Stage 4 — goals and progress
+
+| ID | Steps | Expected result | Result |
+|---|---|---|---|
+| MT-11 | Open Goals; create a goal with title and target value 100 | Goal appears as Active at 0% | Not run in build environment |
+| MT-12 | Record progress increment 50 | Current progress is 50 / 100 and percentage is 50%; history contains +50 | Not run in build environment |
+| MT-13 | Record another 50 | Goal enters Pending completion and asks for confirmation | Not run in build environment |
+| MT-14 | Confirm completion | Goal state changes to Completed | Not run in build environment |
+| MT-15 | Reach 100%, then choose Keep active | Goal returns to Active; after increasing target, progress can continue | Not run in build environment |
+| MT-16 | Create date-only goal with a past target date | Elapsed-time progress is 100% and completion prompt appears once | Not run in build environment |
+| MT-17 | Create goal, record progress, delete with browser confirmation | Goal and all associated progress history are permanently deleted | Not run in build environment |
+| MT-18 | Log in as another user and attempt to open the goal using its URL/ID | Other user receives not-found behavior and cannot see the goal/history | Not run in build environment |
+| MT-19 | Restart application and revisit Goals | Goals and progress history persist | Not run in build environment |

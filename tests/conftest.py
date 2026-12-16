@@ -43,3 +43,23 @@ def scheduling_dependencies(tmp_path: Path):
         "appointments": AppointmentService(appointments, conflicts),
         "tasks": TaskService(tasks, conflicts),
     }
+
+
+@pytest.fixture
+def goal_dependencies(tmp_path: Path):
+    from app.repositories.sqlite_goal_repository import SQLiteGoalRepository
+    from app.services.goal_service import GoalService
+
+    database = Database(tmp_path / "test_goals.db")
+    database.initialize()
+    users = SQLiteUserRepository(database)
+    hasher = PBKDF2PasswordHasher()
+    auth = AuthService(users, hasher)
+    owner = auth.register("goal-owner@example.com", "GoalOwner123", "Goal Owner")
+    other = auth.register("other-owner@example.com", "OtherOwner123", "Other Owner")
+    repository = SQLiteGoalRepository(database)
+    service = GoalService(repository)
+    return {
+        "database": database, "users": users, "auth": auth, "owner": owner,
+        "other": other, "repository": repository, "service": service,
+    }

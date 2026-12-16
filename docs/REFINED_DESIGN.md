@@ -88,3 +88,56 @@ sequenceDiagram
 ## Scheduling ownership boundary
 
 All appointment/task repository methods require `owner_id`. `find_by_id`, `update` and `delete` use both the record identifier and owner identifier in SQL predicates. The service receives the authenticated owner ID from the controller; templates never supply an owner ID. A record belonging to another user therefore behaves as not found.
+
+
+## Goal management and progress design (UC-08, UC-09)
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant View as Goals View
+    participant Controller as GoalController
+    participant Service as GoalService
+    participant Repo as GoalRepositoryPort
+    User->>View: Create or edit goal
+    View->>Controller: Submit title, target value/date, description
+    Controller->>Service: create/update(owner_id, goal data)
+    Service->>Service: Validate title and target requirements
+    Service->>Repo: add/update(goal, owner_id)
+    Repo-->>Service: Persisted goal
+    Service-->>Controller: Goal
+    Controller-->>View: Updated goal list
+    User->>View: Record progress increment
+    View->>Controller: POST amount
+    Controller->>Service: add_progress(owner_id, goal_id, amount)
+    Service->>Service: Validate numeric increment and target boundary
+    Service->>Repo: Atomically update goal + insert GoalProgress
+    alt Progress reaches 100%
+        Service-->>Controller: PendingCompletion + percentage
+        Controller-->>View: Ask user to confirm completion
+        User->>View: Confirm or keep active
+        View->>Controller: Resolve completion decision
+        Controller->>Service: resolve_completion(owner_id, goal_id, decision)
+        Service->>Repo: Update status
+    else Progress below 100%
+        Service-->>Controller: Updated percentage
+        Controller-->>View: Display progress and history
+    end
+```
+
+### Goal repository and transaction boundary
+
+`GoalService` depends on `GoalRepositoryPort`, never on SQLite. `SQLiteGoalRepository.record_progress()` updates the current progress/status and inserts the corresponding `GoalProgress` history record in one database transaction. A failed history insert rolls back the progress total as well. Every lookup/history operation includes `owner_id`; a goal identifier alone is never authorization. Deleting a goal uses SQLite `ON DELETE CASCADE` to permanently delete its progress history.
+
+### Goal lifecycle state transitions
+
+```mermaid
+stateDiagram-v2
+    [*] --> Active: Goal created
+    Active --> PendingCompletion: Progress reaches 100%
+    PendingCompletion --> Completed: User confirms
+    PendingCompletion --> Active: User declines / needs more work
+    Active --> [*]: Goal deleted
+    PendingCompletion --> [*]: Goal deleted
+    Completed --> [*]: Goal deleted
+```

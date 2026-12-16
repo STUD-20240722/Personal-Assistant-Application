@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Goals · Personal Assistant{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><span class="eyebrow">GOAL MANAGEMENT</span><h1>Your goals</h1><p class="muted">Set meaningful targets, record progress and celebrate completion.</p></div>
+  <a class="button button-secondary" href="{{ url_for('goals.goals_page') }}">Clear form</a>
+</div>
+
+<div class="module-layout goals-layout">
+  <section class="panel form-panel module-form">
+    <h2>{{ 'Edit goal' if edit_id else 'New goal' }}</h2>
+    <p class="muted tiny">Set a numeric target, a target date, or both.</p>
+    {% if errors.get('_form') %}<div class="field-error form-error">{{ errors['_form'] }}</div>{% endif %}
+    <form method="post" action="{{ url_for('goals.edit_goal', goal_id=edit_id) if edit_id else url_for('goals.goals_page') }}">
+      <label for="goal-title">Title</label>
+      <input id="goal-title" name="title" required maxlength="160" value="{{ form_data.get('title', '') }}" placeholder="e.g. Read 12 books">
+      {% if errors.get('title') %}<small class="field-error">{{ errors['title'] }}</small>{% endif %}
+
+      <label for="goal-target-value">Target value <span class="optional">Optional</span></label>
+      <input id="goal-target-value" type="number" name="target_value" min="0.01" step="any" value="{{ form_data.get('target_value', '') }}" placeholder="e.g. 12">
+      {% if errors.get('target_value') %}<small class="field-error">{{ errors['target_value'] }}</small>{% endif %}
+      <small>Use this for measurable goals such as books, lessons or workouts.</small>
+
+      <label for="goal-target-date">Target date <span class="optional">Optional</span></label>
+      <input id="goal-target-date" type="date" name="target_date" value="{{ form_data.get('target_date', '') }}">
+      {% if errors.get('target_date') %}<small class="field-error">{{ errors['target_date'] }}</small>{% endif %}
+      <small>Date-only progress is calculated from the goal's start date to its target date.</small>
+
+      <label for="goal-description">Description <span class="optional">Optional</span></label>
+      <textarea id="goal-description" name="description" rows="3" maxlength="2000" placeholder="Add a little context...">{{ form_data.get('description', '') }}</textarea>
+      {% if errors.get('description') %}<small class="field-error">{{ errors['description'] }}</small>{% endif %}
+
+      <div class="form-actions">
+        <button class="button button-primary" type="submit">{{ 'Update goal' if edit_id else 'Create goal' }}</button>
+        {% if edit_id %}<a class="button button-secondary" href="{{ url_for('goals.goals_page') }}">Cancel</a>{% endif %}
+      </div>
+    </form>
+  </section>
+
+  <section class="panel list-panel">
+    <div class="section-title"><div><h2>Your goals</h2><p class="muted">Progress and completion status</p></div><span class="count-pill">{{ goal_cards|length }}</span></div>
+    {% if goal_cards %}
+      <div class="goal-list">
+        {% for card in goal_cards %}
+          {% set goal = card.goal %}
+          <article class="goal-card">
+            <div class="goal-card-heading">
+              <div class="goal-card-title"><h3>{{ goal.title }}</h3><span class="goal-status goal-status-{{ goal.status.value|lower }}">{{ 'Pending completion' if goal.status.value == 'PendingCompletion' else goal.status.value }}</span></div>
+              <strong class="goal-percentage">{{ card.percentage|round(0)|int }}%</strong>
+            </div>
+            <div class="goal-progress-track" role="progressbar" aria-label="{{ goal.title }} progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ card.percentage }}">
+              <div class="goal-progress-fill" style="width: {{ card.percentage }}%"></div>
+            </div>
+            <div class="goal-meta">
+              {% if goal.target_value is not none %}
+                <span>{{ goal.current_progress }} / {{ goal.target_value }}</span>
+              {% endif %}
+              {% if goal.target_date %}<span>Target: {{ goal.target_date.strftime('%d %b %Y') }}</span>{% endif %}
+            </div>
+            {% if goal.description %}<p class="goal-description">{{ goal.description }}</p>{% endif %}
+
+            {% if goal.status.value == 'PendingCompletion' %}
+              <div class="completion-prompt" role="status">
+                <strong>You've reached 100%!</strong>
+                <span>Would you like to mark this goal as completed?</span>
+                <div class="form-actions">
+                  <form method="post" action="{{ url_for('goals.resolve_completion', goal_id=goal.id) }}">
+                    <input type="hidden" name="decision" value="confirm">
+                    <button class="button button-primary" type="submit">Confirm completion</button>
+                  </form>
+                  <form method="post" action="{{ url_for('goals.resolve_completion', goal_id=goal.id) }}">
+                    <input type="hidden" name="decision" value="deny">
+                    <button class="button button-secondary" type="submit">Keep active</button>
+                  </form>
+                </div>
+              </div>
+            {% elif goal.status.value == 'Active' and goal.target_value is not none %}
+              <form class="goal-progress-form" method="post" action="{{ url_for('goals.add_progress', goal_id=goal.id) }}">
+                <label for="progress-{{ goal.id }}">Record progress</label>
+                <div class="progress-input-row">
+                  <input id="progress-{{ goal.id }}" type="number" name="amount" min="0" max="{{ goal.target_value - goal.current_progress }}" step="any" required value="{{ progress_values.get(goal.id, '') }}" placeholder="Add amount">
+                  <button class="button button-secondary" type="submit">Add progress</button>
+                </div>
+                {% if progress_errors.get(goal.id) %}<small class="field-error">{{ progress_errors[goal.id] }}</small>{% endif %}
+              </form>
+            {% elif goal.status.value == 'Active' %}
+              <p class="date-goal-note">This goal is date-based. Its progress is calculated automatically over time.</p>
+            {% else %}
+              <p class="completed-note">Goal completed.</p>
+            {% endif %}
+
+            {% if card.history %}
+              <details class="goal-history">
+                <summary>Progress history ({{ card.history|length }})</summary>
+                <ul>{% for entry in card.history %}<li><span>+{{ entry.amount }}</span><time>{{ entry.recorded_at.strftime('%d %b %Y · %H:%M') }}</time></li>{% endfor %}</ul>
+              </details>
+            {% endif %}
+
+            <div class="record-actions goal-actions">
+              <a href="{{ url_for('goals.edit_goal', goal_id=goal.id) }}">Edit</a>
+              <form method="post" action="{{ url_for('goals.delete_goal', goal_id=goal.id) }}" onsubmit="return confirm('Permanently delete this goal and all of its progress history?')">
+                <input type="hidden" name="confirmed" value="yes"><button type="submit" class="link-danger">Delete</button>
+              </form>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state compact"><span class="empty-icon">◎</span><strong>No goals yet.</strong><span>Create your first goal to start tracking your progress.</span></div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

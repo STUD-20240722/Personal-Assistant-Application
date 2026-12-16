@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS goals (
     current_progress NUMERIC NOT NULL DEFAULT 0 CHECK(current_progress >= 0),
     description TEXT,
     status TEXT NOT NULL CHECK(status IN ('Active', 'PendingCompletion', 'Completed')),
+    completion_prompt_dismissed INTEGER NOT NULL DEFAULT 0 CHECK(completion_prompt_dismissed IN (0, 1)),
     CHECK(target_value IS NOT NULL OR target_date IS NOT NULL),
     CHECK(target_value IS NULL OR target_value > 0)
 );

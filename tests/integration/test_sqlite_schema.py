@@ -66,3 +66,25 @@ def test_budget_unique_period_and_category_constraint(tmp_path):
                 "INSERT INTO budgets (id, owner_id, period_start, period_end, category, category_key, amount, alert_threshold, alert_generated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 ("b2", "u1", "2026-12-01", "2026-12-31", "Food", "Food", 900, 80, 0),
             )
+
+
+def test_database_initialization_migrates_existing_goals_table(tmp_path):
+    """A user with a Stage 1/3 database receives the new internal goal flag."""
+    path = tmp_path / "legacy-goals.db"
+    with sqlite3.connect(path) as connection:
+        connection.execute("""CREATE TABLE users (
+            id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL,
+            display_name TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        )""")
+        connection.execute("""CREATE TABLE goals (
+            id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            title TEXT NOT NULL, target_value NUMERIC, target_date TEXT, start_date TEXT NOT NULL,
+            current_progress NUMERIC NOT NULL DEFAULT 0, description TEXT,
+            status TEXT NOT NULL
+        )""")
+
+    Database(path).initialize()
+
+    with sqlite3.connect(path) as connection:
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(goals)")}
+    assert "completion_prompt_dismissed" in columns

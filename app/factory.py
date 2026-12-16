@@ -6,14 +6,17 @@ from config import Config
 from app.controllers.auth_controller import AuthController
 from app.controllers.dashboard_controller import DashboardController
 from app.controllers.scheduling_controller import SchedulingController
+from app.controllers.goal_controller import GoalController
 from app.infrastructure.database import Database
 from app.infrastructure.password_hasher import PBKDF2PasswordHasher
 from app.repositories.sqlite_user_repository import SQLiteUserRepository
 from app.repositories.sqlite_appointment_repository import SQLiteAppointmentRepository
 from app.repositories.sqlite_task_repository import SQLiteTaskRepository
+from app.repositories.sqlite_goal_repository import SQLiteGoalRepository
 from app.services.auth_service import AuthService
 from app.services.conflict_service import ConflictService
 from app.services.scheduling_service import AppointmentService, TaskService
+from app.services.goal_service import GoalService
 
 
 def create_app(test_config: dict | None = None) -> Flask:
@@ -32,6 +35,8 @@ def create_app(test_config: dict | None = None) -> Flask:
     conflict_service = ConflictService(appointment_repository, task_repository)
     appointment_service = AppointmentService(appointment_repository, conflict_service)
     task_service = TaskService(task_repository, conflict_service)
+    goal_repository = SQLiteGoalRepository(database)
+    goal_service = GoalService(goal_repository)
 
     # Explicit composition keeps concrete infrastructure details out of controllers.
     app.extensions["database"] = database
@@ -41,6 +46,8 @@ def create_app(test_config: dict | None = None) -> Flask:
     app.extensions["task_repository"] = task_repository
     app.extensions["appointment_service"] = appointment_service
     app.extensions["task_service"] = task_service
+    app.extensions["goal_repository"] = goal_repository
+    app.extensions["goal_service"] = goal_service
 
     @app.before_request
     def load_authenticated_user():
@@ -50,8 +57,9 @@ def create_app(test_config: dict | None = None) -> Flask:
             session.clear()
 
     app.register_blueprint(AuthController(auth_service).blueprint)
-    app.register_blueprint(DashboardController().blueprint)
+    app.register_blueprint(DashboardController(goal_service).blueprint)
     app.register_blueprint(SchedulingController(appointment_service, task_service).blueprint)
+    app.register_blueprint(GoalController(goal_service).blueprint)
 
     @app.route("/health")
     def health():

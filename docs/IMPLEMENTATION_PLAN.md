@@ -5,7 +5,7 @@
 | 1 | Architecture, domain classes, SQLite schema, account/profile/security foundation | Implemented | AT-01–AT-04, persistence foundation |
 | 2 | Record-level ownership enforcement in implemented repositories | Implemented for accounts, appointments and tasks; future repositories must follow the same owner-scoped contract | AT-05 |
 | 3 | Appointment/task CRUD, date and enum filters, status updates and conflict detection | Implemented | AT-06–AT-12 |
-| 4 | Goal CRUD, progress history, percentage and completion prompt | Planned | AT-13–AT-14 |
+| 4 | Goal CRUD, progress history, percentage and completion prompt | Implemented | AT-13–AT-14 |
 | 5 | Event CRUD, single reminder offset and local notification adapter | Planned | AT-15–AT-16 |
 | 6 | Budget/expense CRUD, recalculation, alert precedence/deduplication | Planned | AT-17–AT-21 |
 | 7 | Aggregated dashboard, filtered summaries, full persistence and validation | Planned | AT-22–AT-25 |
@@ -33,6 +33,23 @@
 | AT-11 | Task lists support status, priority and due-date filters. | `test_at11_task_list_filters_by_priority_status_and_due_date` |
 | AT-12 | `ConflictService` detects appointment overlap and task deadlines within appointment windows; `SaveDecision` requires explicit override. | `test_at12_task_deadline_inside_appointment_warns_and_requires_override` |
 
+## Acceptance-test traceability for Stage 4
+
+| Acceptance test | Implementation | Evidence |
+|---|---|---|
+| AT-13 | `GoalService.delete()` requires confirmation; `SQLiteGoalRepository.delete()` uses both goal ID and owner ID; the `goal_progress.goal_id` foreign key cascades on deletion. | `tests/unit/test_goal_service.py::test_delete_goal_cascades_to_all_progress_history` |
+| AT-14 | `GoalService.add_progress()` accumulates an increment, saves the history row atomically and calculates current/target × 100. | `tests/unit/test_goal_service.py::test_progress_update_accumulates_history_and_calculates_percentage` |
+
+## Goal lifecycle and progress rules
+
+- Newly created goals start as `Active`. A goal must have a numeric target value, a target date, or both.
+- Numeric progress updates are increments, matching the Goal Detail wireframe's “Record Progress” field and progress-history entries. Updates must be numeric, non-negative and must not take the cumulative total above the target.
+- Goal progress history is stored as separate `GoalProgress` records and is inserted in the same SQLite transaction as the updated goal total.
+- Reaching 100% moves the goal to `PendingCompletion`; the user explicitly confirms `Completed` or returns it to `Active`.
+- Date-only goal progress is elapsed days divided by total days between `start_date` and `target_date` (BR-14). Reaching 100% enters `PendingCompletion`; a dismissed prompt is not immediately repeated.
+- Date-only goals do not accept numeric progress increments because their percentage is calculated from elapsed time.
+- Goal reads, updates, deletes and progress-history reads are owner-scoped. Deletion is permanent and cascades to progress history.
+
 ## Conflict semantics
 
 - Appointment intervals are treated as half-open intervals `[start, end)`. Therefore, two adjacent appointments where one ends at 11:00 and the next begins at 11:00 do not overlap.
@@ -44,4 +61,4 @@
 
 ## Remaining ownership work
 
-The schema already gives every user-owned entity an `owner_id` foreign key. Appointment and task repositories now enforce owner scoping. The future Goal, Event, Budget, Expense, GoalProgress and Notification repositories must apply the same rule before those features are exposed.
+The schema gives each user-owned entity an `owner_id` foreign key. Appointment, task and goal repositories enforce owner scoping. Event, Budget, Expense and Notification repositories must apply the same rule before those features are exposed. Goal progress reads are additionally restricted by both owner ID and goal ID; progress writes occur through the owner-scoped goal aggregate.
