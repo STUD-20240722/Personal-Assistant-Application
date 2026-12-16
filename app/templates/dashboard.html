@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · Personal Assistant{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><span class="eyebrow">YOUR OVERVIEW</span><h1>Hello, {{ user.display_name }}.</h1><p class="muted">A simple view of what needs your attention.</p></div>
+  <a class="button button-secondary" href="{{ url_for('auth.profile') }}">Manage profile</a>
+</div>
+<div class="dashboard-grid">
+  <section class="panel dashboard-card">
+    <div class="card-heading"><span class="icon-tile blue">◷</span><div><h2>Upcoming appointments & events</h2><p class="muted">Your next commitments</p></div></div>
+    <div class="empty-state"><span class="empty-icon">▦</span><strong>No upcoming appointments or events.</strong><span>They will appear here when you add them.</span><small>Scheduling and event management · Stage 3 / 5</small></div>
+  </section>
+  <section class="panel dashboard-card">
+    <div class="card-heading"><span class="icon-tile violet">✓</span><div><h2>Pending tasks</h2><p class="muted">What you need to get done</p></div></div>
+    <div class="empty-state"><span class="empty-icon">☷</span><strong>No pending tasks.</strong><span>Your unfinished tasks will appear here.</span><small>Task management · Stage 3</small></div>
+  </section>
+  <section class="panel dashboard-card">
+    <div class="card-heading"><span class="icon-tile amber">◎</span><div><h2>Active goals</h2><p class="muted">Progress toward your goals</p></div></div>
+    <div class="empty-state"><span class="empty-icon">✳</span><strong>No active goals.</strong><span>Your goals and progress will appear here.</span><small>Goal management · Stage 4</small></div>
+  </section>
+  <section class="panel dashboard-card">
+    <div class="card-heading"><span class="icon-tile green">₤</span><div><h2>Budget status</h2><p class="muted">Your spending at a glance</p></div></div>
+    <div class="empty-state"><span class="empty-icon">▤</span><strong>No active budget.</strong><span>Your current budget and alerts will appear here.</span><small>Budgets and expenses · Stage 6</small></div>
+  </section>
+</div>
+<p class="dashboard-note">This dashboard is read-only. Its four sections are established now; live information will be connected as each module is implemented.</p>
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Create account · Personal Assistant{% endblock %}
+{% block content %}
+<section class="auth-wrap">
+  <div class="auth-intro">
+    <span class="eyebrow">A CALMER WAY TO ORGANIZE</span>
+    <h1>Start with a clear plan.</h1>
+    <p>Create a private account for your appointments, tasks, goals, events and finances.</p>
+  </div>
+  <form class="panel auth-panel" method="post" novalidate>
+    <h2>Create your account</h2><p class="muted">Your email is your unique login identifier.</p>
+    <label for="display_name">Display name</label>
+    <input id="display_name" name="display_name" autocomplete="name" required value="{{ form_data.get('display_name','') }}">
+    <label for="email">Email address</label>
+    <input id="email" name="email" type="email" autocomplete="email" required value="{{ form_data.get('email','') }}">
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required>
+    <small>At least 8 characters, including one letter and one digit.</small>
+    <label for="confirm_password">Confirm password</label>
+    <input id="confirm_password" name="confirm_password" type="password" autocomplete="new-password" required>
+    <button class="button button-primary full" type="submit">Create account</button>
+    <p class="form-foot">Already registered? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+  </form>
+</section>
+{% endblock %}

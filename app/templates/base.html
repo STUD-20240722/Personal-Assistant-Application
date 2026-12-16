@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Personal Assistant{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('dashboard.index') if g.current_user else url_for('auth.login') }}">
+      <span class="brand-mark">P</span><span>Personal Assistant</span>
+    </a>
+    {% if g.current_user %}
+      <nav class="topnav">
+        <a href="{{ url_for('dashboard.index') }}">Dashboard</a>
+        <a href="{{ url_for('auth.profile') }}">Profile</a>
+        <form method="post" action="{{ url_for('auth.logout') }}" class="inline-form">
+          <button class="nav-button" type="submit">Log out</button>
+        </form>
+      </nav>
+    {% endif %}
+  </header>
+  <main class="page-shell">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}<div class="flash-stack">
+        {% for category, message in messages %}
+          <div class="flash flash-{{ category }}" role="status">{{ message }}</div>
+        {% endfor %}
+      </div>{% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="footer">Personal Assistant · Version 1 prototype · Data stored locally</footer>
+</body>
+</html>

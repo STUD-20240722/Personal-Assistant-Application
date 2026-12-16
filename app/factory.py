@@ -1,0 +1,49 @@
+"""Application composition root: wires MVC, services, repositories and infrastructure."""
+
+from flask import Flask, g, redirect, session, url_for
+
+from config import Config
+from app.controllers.auth_controller import AuthController
+from app.controllers.dashboard_controller import DashboardController
+from app.infrastructure.database import Database
+from app.infrastructure.password_hasher import PBKDF2PasswordHasher
+from app.repositories.sqlite_user_repository import SQLiteUserRepository
+from app.services.auth_service import AuthService
+
+
+def create_app(test_config: dict | None = None) -> Flask:
+    app = Flask(__name__, instance_relative_config=True)
+    app.config.from_object(Config)
+    if test_config:
+        app.config.update(test_config)
+
+    database = Database(app.config["DATABASE_PATH"])
+    database.initialize()
+    user_repository = SQLiteUserRepository(database)
+    password_hasher = PBKDF2PasswordHasher()
+    auth_service = AuthService(user_repository, password_hasher)
+
+    # Explicit composition keeps concrete infrastructure details out of controllers.
+    app.extensions["database"] = database
+    app.extensions["user_repository"] = user_repository
+    app.extensions["auth_service"] = auth_service
+
+    @app.before_request
+    def load_authenticated_user():
+        user_id = session.get("user_id")
+        g.current_user = user_repository.find_by_id(user_id) if user_id else None
+        if user_id and g.current_user is None:
+            session.clear()
+
+    app.register_blueprint(AuthController(auth_service).blueprint)
+    app.register_blueprint(DashboardController().blueprint)
+
+    @app.route("/health")
+    def health():
+        return {"status": "ok", "application": "Personal Assistant"}
+
+    @app.route("/favicon.ico")
+    def favicon():
+        return "", 204
+
+    return app
