@@ -5,10 +5,15 @@ from flask import Flask, g, redirect, session, url_for
 from config import Config
 from app.controllers.auth_controller import AuthController
 from app.controllers.dashboard_controller import DashboardController
+from app.controllers.scheduling_controller import SchedulingController
 from app.infrastructure.database import Database
 from app.infrastructure.password_hasher import PBKDF2PasswordHasher
 from app.repositories.sqlite_user_repository import SQLiteUserRepository
+from app.repositories.sqlite_appointment_repository import SQLiteAppointmentRepository
+from app.repositories.sqlite_task_repository import SQLiteTaskRepository
 from app.services.auth_service import AuthService
+from app.services.conflict_service import ConflictService
+from app.services.scheduling_service import AppointmentService, TaskService
 
 
 def create_app(test_config: dict | None = None) -> Flask:
@@ -22,11 +27,20 @@ def create_app(test_config: dict | None = None) -> Flask:
     user_repository = SQLiteUserRepository(database)
     password_hasher = PBKDF2PasswordHasher()
     auth_service = AuthService(user_repository, password_hasher)
+    appointment_repository = SQLiteAppointmentRepository(database)
+    task_repository = SQLiteTaskRepository(database)
+    conflict_service = ConflictService(appointment_repository, task_repository)
+    appointment_service = AppointmentService(appointment_repository, conflict_service)
+    task_service = TaskService(task_repository, conflict_service)
 
     # Explicit composition keeps concrete infrastructure details out of controllers.
     app.extensions["database"] = database
     app.extensions["user_repository"] = user_repository
     app.extensions["auth_service"] = auth_service
+    app.extensions["appointment_repository"] = appointment_repository
+    app.extensions["task_repository"] = task_repository
+    app.extensions["appointment_service"] = appointment_service
+    app.extensions["task_service"] = task_service
 
     @app.before_request
     def load_authenticated_user():
@@ -37,6 +51,7 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     app.register_blueprint(AuthController(auth_service).blueprint)
     app.register_blueprint(DashboardController().blueprint)
+    app.register_blueprint(SchedulingController(appointment_service, task_service).blueprint)
 
     @app.route("/health")
     def health():

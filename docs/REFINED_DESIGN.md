@@ -53,3 +53,38 @@ flowchart TB
 ## Source alignment
 
 The design is based on the supplied PDF's Sections 2, 5, 7, 10, 11, 12, 13 and 14. This refinement adds service/repository boundaries and the `GoalProgress` entity needed to implement the listed behavior while preserving the core classes and inheritance in Section 11.
+
+
+## Scheduling use-case flow (UC-05, UC-06, UC-07)
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant View as Appointment / Task View
+    participant Controller as SchedulingController
+    participant Service as AppointmentService / TaskService
+    participant Conflict as ConflictService
+    participant Repo as SQLite Repositories
+    User->>View: Submit form
+    View->>Controller: POST form + device offset
+    Controller->>Service: create/update(owner_id, data, override=false)
+    Service->>Conflict: check proposed schedule
+    Conflict->>Repo: list records for owner_id
+    Repo-->>Conflict: owned appointments and tasks
+    Conflict-->>Service: conflict list
+    alt Conflict exists and no override
+        Service-->>Controller: SaveDecision(record=None, conflicts)
+        Controller-->>View: Show warning; preserve form values
+        User->>View: Confirm Save anyway
+        View->>Controller: POST form + override=true
+        Controller->>Service: repeat validation and conflict check
+    end
+    Service->>Repo: insert/update with owner_id scope
+    Repo-->>Service: persisted entity
+    Service-->>Controller: SaveDecision(record=entity)
+    Controller-->>View: Show confirmation and updated list
+```
+
+## Scheduling ownership boundary
+
+All appointment/task repository methods require `owner_id`. `find_by_id`, `update` and `delete` use both the record identifier and owner identifier in SQL predicates. The service receives the authenticated owner ID from the controller; templates never supply an owner ID. A record belonging to another user therefore behaves as not found.

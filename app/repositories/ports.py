@@ -1,6 +1,10 @@
-"""Repository and service ports used for Dependency Inversion."""
+"""Focused repository and infrastructure ports used for Dependency Inversion."""
 
 from abc import ABC, abstractmethod
+from datetime import datetime
+
+from app.models.appointment import Appointment
+from app.models.task import Task
 from app.models.user import User
 
 
@@ -19,6 +23,40 @@ class UserRepositoryPort(ABC):
 
     @abstractmethod
     def update_password_hash(self, user_id: str, password_hash: str, updated_at: str) -> None: ...
+
+
+class AppointmentRepositoryPort(ABC):
+    @abstractmethod
+    def add(self, appointment: Appointment) -> Appointment: ...
+
+    @abstractmethod
+    def find_by_id(self, owner_id: str, appointment_id: str) -> Appointment | None: ...
+
+    @abstractmethod
+    def list_for_owner(self, owner_id: str) -> list[Appointment]: ...
+
+    @abstractmethod
+    def update(self, appointment: Appointment) -> Appointment: ...
+
+    @abstractmethod
+    def delete(self, owner_id: str, appointment_id: str) -> None: ...
+
+
+class TaskRepositoryPort(ABC):
+    @abstractmethod
+    def add(self, task: Task) -> Task: ...
+
+    @abstractmethod
+    def find_by_id(self, owner_id: str, task_id: str) -> Task | None: ...
+
+    @abstractmethod
+    def list_for_owner(self, owner_id: str) -> list[Task]: ...
+
+    @abstractmethod
+    def update(self, task: Task) -> Task: ...
+
+    @abstractmethod
+    def delete(self, owner_id: str, task_id: str) -> None: ...
 
 
 class PasswordHasherPort(ABC):

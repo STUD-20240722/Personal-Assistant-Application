@@ -16,3 +16,21 @@ Record each result as Pass/Fail and add a screenshot to your project submission 
 | MT-09 | Stop and restart the process, then log in | Account still exists in SQLite | Not run in build environment |
 
 Automated checks in `tests/` have been executed in the build environment; see README for the result and the Flask runtime caveat.
+
+
+## Stage 3 — appointments and tasks
+
+1. Log in as User A and open **Appointments**. Create an appointment with a title, start and end date-time, and optional location/notes. Confirm it appears in chronological order.
+2. Submit an appointment whose end is earlier than its start. Confirm the error reads **End time must be after start time** and no record is created.
+3. Create two appointments on different dates. Filter by a date range and confirm only appointments whose start date falls in the inclusive range are displayed.
+4. Create an appointment from 10:00 to 11:00, then create another appointment from 10:30 to 11:30. Confirm a conflict warning appears and the second appointment is not saved until **Save anyway** is selected. Confirm cancelling returns to the form without saving.
+5. Create a task due at 10:30 while an appointment runs from 10:00 to 11:00. Confirm the conflict warning and verify the task is not saved until explicitly overridden.
+6. Create a task with priority **High** and status **Not Started**. Change its status to **Completed** and verify it is visually struck through/distinguished. Reopen it and verify the status changes back.
+7. Filter tasks by **High** priority, then combine status and due-date filters. Confirm only matching tasks remain.
+8. Use Delete on an appointment and a task. Cancel one confirmation and confirm no change; confirm the other and verify the record is permanently removed.
+9. Register User B in a separate browser session. Create a private appointment and task under User B. Log in as User A and verify neither item is visible, editable, nor deletable.
+10. Restart the app and sign back in. Confirm appointment and task records remain.
+
+## Browser/time-zone note
+
+The appointment and task forms submit the browser's current UTC offset with each `datetime-local` value. Test on the same device/time zone used to run the local application.

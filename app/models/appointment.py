@@ -17,5 +17,9 @@ class Appointment(ScheduleItem):
     def validate(self) -> None:
         if not self.title.strip():
             raise ValueError("Title is required.")
+        if not isinstance(self.start_time, datetime) or not isinstance(self.end_time, datetime):
+            raise ValueError("Start and end date-times are required.")
+        if self.start_time.tzinfo is None or self.start_time.utcoffset() is None or self.end_time.tzinfo is None or self.end_time.utcoffset() is None:
+            raise ValueError("Appointment date-times must use the device time zone.")
         if self.end_time <= self.start_time:
             raise ValueError("End time must be after start time")

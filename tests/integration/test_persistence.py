@@ -18,3 +18,44 @@ def test_user_record_survives_database_reopen(tmp_path):
 
     assert authenticated.id == created.id
     assert authenticated.display_name == "Persistent User"
+
+
+def test_appointment_and_task_records_survive_database_reopen(tmp_path):
+    from datetime import datetime, timezone, timedelta
+
+    from app.repositories.sqlite_appointment_repository import SQLiteAppointmentRepository
+    from app.repositories.sqlite_task_repository import SQLiteTaskRepository
+    from app.services.conflict_service import ConflictService
+    from app.services.scheduling_service import AppointmentService, TaskService
+
+    path = tmp_path / "scheduling-persistence.db"
+    first_database = Database(path)
+    first_database.initialize()
+    users = SQLiteUserRepository(first_database)
+    auth = AuthService(users, PBKDF2PasswordHasher())
+    user = auth.register("schedule-persist@example.com", "Persistent123", "Persist User")
+    appointment_repository = SQLiteAppointmentRepository(first_database)
+    task_repository = SQLiteTaskRepository(first_database)
+    conflict = ConflictService(appointment_repository, task_repository)
+    appointments = AppointmentService(appointment_repository, conflict)
+    tasks = TaskService(task_repository, conflict)
+    device_tz = timezone(timedelta(hours=2))
+
+    appointment = appointments.create(
+        user.id, "Persistent appointment",
+        datetime(2026, 12, 17, 10, tzinfo=device_tz),
+        datetime(2026, 12, 17, 11, tzinfo=device_tz),
+    ).record
+    task = tasks.create(
+        user.id, "Persistent task",
+        datetime(2026, 12, 18, 17, tzinfo=device_tz),
+        "High", "Not Started",
+    ).record
+
+    reopened = Database(path)
+    reopened.initialize()
+    restored_appointments = SQLiteAppointmentRepository(reopened)
+    restored_tasks = SQLiteTaskRepository(reopened)
+
+    assert restored_appointments.find_by_id(user.id, appointment.id).title == "Persistent appointment"
+    assert restored_tasks.find_by_id(user.id, task.id).title == "Persistent task"
