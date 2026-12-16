@@ -10,6 +10,7 @@ from app.controllers.scheduling_controller import SchedulingController
 from app.controllers.goal_controller import GoalController
 from app.controllers.event_controller import EventController
 from app.controllers.finance_controller import FinanceController
+from app.controllers.summary_controller import SummaryController
 from app.infrastructure.database import Database
 from app.infrastructure.password_hasher import PBKDF2PasswordHasher
 from app.repositories.sqlite_user_repository import SQLiteUserRepository
@@ -28,6 +29,8 @@ from app.services.event_service import EventService
 from app.services.notification_service import NotificationService
 from app.services.budget_service import BudgetService
 from app.services.expense_service import ExpenseService
+from app.services.dashboard_service import DashboardService
+from app.services.summary_service import SummaryService
 from app.infrastructure.scheduler import LocalTimeScheduler
 
 
@@ -58,6 +61,10 @@ def create_app(test_config: dict | None = None) -> Flask:
     budget_service = BudgetService(budget_repository, expense_repository)
     expense_service = ExpenseService(expense_repository, budget_service)
     time_scheduler = LocalTimeScheduler(notification_service, budget_service)
+    dashboard_service = DashboardService(
+        appointment_service, task_service, goal_service, event_service, budget_service
+    )
+    summary_service = SummaryService(expense_service, goal_service, task_service)
 
     # Explicit composition keeps concrete infrastructure details out of controllers.
     app.extensions["database"] = database
@@ -78,6 +85,8 @@ def create_app(test_config: dict | None = None) -> Flask:
     app.extensions["expense_repository"] = expense_repository
     app.extensions["budget_service"] = budget_service
     app.extensions["expense_service"] = expense_service
+    app.extensions["dashboard_service"] = dashboard_service
+    app.extensions["summary_service"] = summary_service
 
     @app.before_request
     def load_authenticated_user():
@@ -93,11 +102,12 @@ def create_app(test_config: dict | None = None) -> Flask:
             logging.getLogger(__name__).exception("Could not process local reminders")
 
     app.register_blueprint(AuthController(auth_service).blueprint)
-    app.register_blueprint(DashboardController(goal_service).blueprint)
+    app.register_blueprint(DashboardController(dashboard_service).blueprint)
     app.register_blueprint(SchedulingController(appointment_service, task_service).blueprint)
     app.register_blueprint(GoalController(goal_service).blueprint)
     app.register_blueprint(EventController(event_service, notification_service).blueprint)
     app.register_blueprint(FinanceController(budget_service, expense_service).blueprint)
+    app.register_blueprint(SummaryController(summary_service).blueprint)
 
     @app.route("/health")
     def health():

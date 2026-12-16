@@ -1,36 +1,80 @@
 {% extends "base.html" %}
 {% block title %}Dashboard · Personal Assistant{% endblock %}
 {% block content %}
-<div class="page-heading">
-  <div><span class="eyebrow">YOUR OVERVIEW</span><h1>Hello, {{ user.display_name }}.</h1><p class="muted">A simple view of what needs your attention.</p></div>
+<div class="page-heading dashboard-heading">
+  <div><span class="eyebrow">YOUR OVERVIEW</span><h1>Hello, {{ user.display_name }}.</h1><p class="muted">Your upcoming commitments, priorities, goals and current budget.</p></div>
   <a class="button button-secondary" href="{{ url_for('auth.profile') }}">Manage profile</a>
 </div>
+
 <div class="dashboard-grid">
-  <section class="panel dashboard-card">
-    <div class="card-heading"><span class="icon-tile blue">◷</span><div><h2>Upcoming appointments & events</h2><p class="muted">Your next commitments</p></div></div>
-    <div class="empty-state"><span class="empty-icon">▦</span><strong>No upcoming appointments or events.</strong><span>They will appear here when you add them.</span><small>Scheduling and event management · Stage 3 / 5</small></div>
+  <section class="panel dashboard-card" aria-labelledby="dashboard-commitments-heading">
+    <div class="card-heading"><span class="icon-tile blue">◷</span><div><h2 id="dashboard-commitments-heading">Upcoming appointments & events</h2><p class="muted">Your next commitments</p></div><a class="dashboard-card-action" href="{{ appointment_url }}">Appointments</a></div>
+    {% if sections.appointments_events %}
+      <div class="dashboard-record-list">
+        {% for item in sections.appointments_events %}
+          <article class="dashboard-record">
+            <span class="dashboard-record-kind dashboard-kind-{{ item.kind|lower }}">{{ item.kind }}</span>
+            <div class="dashboard-record-main"><strong>{{ item.title }}</strong><span>{{ item.starts_at.strftime('%a, %d %b · %H:%M') }}</span>{% if item.location %}<small>{{ item.location }}</small>{% endif %}</div>
+            {% if item.kind == 'Appointment' %}<a href="{{ url_for('scheduling.edit_appointment', appointment_id=item.record_id) }}" aria-label="Edit {{ item.title }}">Edit</a>{% else %}<a href="{{ url_for('events.edit_event', event_id=item.record_id) }}" aria-label="Edit {{ item.title }}">Edit</a>{% endif %}
+          </article>
+        {% endfor %}
+        <a class="dashboard-module-link" href="{{ event_url }}">View all events →</a>
+      </div>
+    {% else %}
+      <div class="empty-state"><span class="empty-icon">▦</span><strong>No upcoming appointments or events.</strong><span>New commitments will appear here.</span><div class="empty-state-actions"><a href="{{ appointment_url }}">Add appointment</a><a href="{{ event_url }}">Add event</a></div></div>
+    {% endif %}
   </section>
-  <section class="panel dashboard-card">
-    <div class="card-heading"><span class="icon-tile violet">✓</span><div><h2>Pending tasks</h2><p class="muted">What you need to get done</p></div></div>
-    <div class="empty-state"><span class="empty-icon">☷</span><strong>No pending tasks.</strong><span>Your unfinished tasks will appear here.</span><small>Task management · Stage 3</small></div>
+
+  <section class="panel dashboard-card" aria-labelledby="dashboard-tasks-heading">
+    <div class="card-heading"><span class="icon-tile violet">✓</span><div><h2 id="dashboard-tasks-heading">Pending tasks</h2><p class="muted">What needs to get done</p></div><a class="dashboard-card-action" href="{{ task_url }}">Tasks</a></div>
+    {% if sections.pending_tasks %}
+      <div class="dashboard-record-list">
+        {% for item in sections.pending_tasks %}
+          <article class="dashboard-record dashboard-task-record">
+            <span class="priority-mark priority-{{ item.priority.value|lower }}"></span>
+            <div class="dashboard-record-main"><strong>{{ item.title }}</strong><span>Due {{ item.due_date.strftime('%a, %d %b · %H:%M') }}</span><small>{{ item.priority.value }} priority · {{ item.status.value }}</small></div>
+            <a href="{{ url_for('scheduling.edit_task', task_id=item.id) }}">Open</a>
+          </article>
+        {% endfor %}
+        <a class="dashboard-module-link" href="{{ task_url }}">View all tasks →</a>
+      </div>
+    {% else %}
+      <div class="empty-state"><span class="empty-icon">☷</span><strong>No pending tasks.</strong><span>You're all caught up.</span><div class="empty-state-actions"><a href="{{ task_url }}">Add a task</a></div></div>
+    {% endif %}
   </section>
-  <section class="panel dashboard-card">
-    <div class="card-heading"><span class="icon-tile amber">◎</span><div><h2>Active goals</h2><p class="muted">Progress toward your goals</p></div></div>
+
+  <section class="panel dashboard-card" aria-labelledby="dashboard-goals-heading">
+    <div class="card-heading"><span class="icon-tile amber">◎</span><div><h2 id="dashboard-goals-heading">Active goals</h2><p class="muted">Progress toward your goals</p></div><a class="dashboard-card-action" href="{{ goal_url }}">Goals</a></div>
     {% if sections.active_goals %}
       <div class="dashboard-goal-list">
         {% for card in sections.active_goals %}
-          <div class="dashboard-goal-row"><div><strong>{{ card.goal.title }}</strong><span>{{ card.percentage|round(0)|int }}% complete</span></div><div class="goal-progress-track"><div class="goal-progress-fill" style="width: {{ card.percentage }}%"></div></div></div>
+          <div class="dashboard-goal-row"><div><strong>{{ card.goal.title }}</strong><span>{{ card.percentage|round(0)|int }}% complete</span></div><div class="goal-progress-track" role="progressbar" aria-label="{{ card.goal.title }} progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ card.percentage }}"><div class="goal-progress-fill" style="width: {{ card.percentage }}%"></div></div>{% if card.goal.status.value == 'PendingCompletion' %}<small class="dashboard-pending-completion">Awaiting completion confirmation</small>{% endif %}</div>
         {% endfor %}
-        <a class="dashboard-module-link" href="{{ url_for('goals.goals_page') }}">View all goals →</a>
+        <a class="dashboard-module-link" href="{{ goal_url }}">View all goals →</a>
       </div>
     {% else %}
-      <div class="empty-state"><span class="empty-icon">✳</span><strong>No active goals.</strong><span>Your goals and progress will appear here.</span><small><a href="{{ url_for('goals.goals_page') }}">Create your first goal</a></small></div>
+      <div class="empty-state"><span class="empty-icon">✳</span><strong>No active goals.</strong><span>Your goals and progress will appear here.</span><div class="empty-state-actions"><a href="{{ goal_url }}">Create your first goal</a></div></div>
     {% endif %}
   </section>
-  <section class="panel dashboard-card">
-    <div class="card-heading"><span class="icon-tile green">₤</span><div><h2>Budget status</h2><p class="muted">Your spending at a glance</p></div></div>
-    <div class="empty-state"><span class="empty-icon">▤</span><strong>No active budget.</strong><span>Your current budget and alerts will appear here.</span><small>Budgets and expenses · Stage 6</small></div>
+
+  <section class="panel dashboard-card" aria-labelledby="dashboard-budget-heading">
+    <div class="card-heading"><span class="icon-tile green">₤</span><div><h2 id="dashboard-budget-heading">Budget status</h2><p class="muted">Your current-period spending</p></div><a class="dashboard-card-action" href="{{ finance_url }}">Finance</a></div>
+    {% if sections.budget_statuses %}
+      <div class="dashboard-budget-list">
+        {% for status in sections.budget_statuses %}
+          <article class="dashboard-budget-row">
+            <div class="dashboard-budget-heading"><strong>{{ status.budget.category or 'All categories' }}</strong><span class="finance-state finance-state-{{ status.state.value|lower }}">{{ status.state.value|replace('_', ' ') }}</span></div>
+            <div class="dashboard-budget-numbers"><span><small>Spent</small><strong>{{ '%.2f'|format(status.total_expenses) }} EGP</strong></span><span><small>Remaining</small><strong>{{ '%.2f'|format(status.remaining) }} EGP</strong></span></div>
+            <div class="finance-progress-track" role="progressbar" aria-label="{{ status.budget.category or 'Overall' }} budget usage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ [status.usage_percentage|float, 100]|min }}"><div class="finance-progress-fill finance-progress-{{ status.state.value|lower }}" style="width: {{ [status.usage_percentage|float, 100]|min }}%"></div></div>
+            <div class="dashboard-budget-foot"><span>{{ '%.1f'|format(status.usage_percentage) }}% used</span><span>Limit {{ '%.2f'|format(status.budget.amount) }} EGP</span></div>
+          </article>
+        {% endfor %}
+        <a class="dashboard-module-link" href="{{ url_for('finance.budget_status_page') }}">View budget details →</a>
+      </div>
+    {% else %}
+      <div class="empty-state"><span class="empty-icon">▤</span><strong>No active budget.</strong><span>Create a budget to monitor spending and receive alerts.</span><div class="empty-state-actions"><a href="{{ url_for('finance.budgets_page') }}">Create a budget</a></div></div>
+    {% endif %}
   </section>
 </div>
-<p class="dashboard-note">This dashboard is read-only. Its four sections are established now; live information will be connected as each module is implemented.</p>
+<div class="dashboard-footer-links"><span>All information is private to your account and stored locally.</span><a href="{{ url_for('summaries.index') }}">View goal and financial summaries →</a></div>
 {% endblock %}

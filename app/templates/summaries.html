@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Summaries · Personal Assistant{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><span class="eyebrow">YOUR ACTIVITY</span><h1>Summaries</h1><p class="muted">Review goal progress and financial activity using structured filters.</p></div>
+  <a class="button button-secondary" href="{{ url_for('dashboard.index') }}">Back to dashboard</a>
+</div>
+
+<section class="panel summary-filter-panel">
+  <div class="section-title"><div><h2>Filters</h2><p class="muted">Adjust the date range and module-specific filters.</p></div><a class="text-link" href="{{ url_for('summaries.index') }}">Reset filters</a></div>
+  {% if errors.get('_form') %}<div class="field-error form-error">{{ errors['_form'] }}</div>{% endif %}
+  <form method="get" action="{{ url_for('summaries.index') }}" class="summary-filter-grid">
+    <div><label for="summary-start-date">Date from</label><input id="summary-start-date" type="date" name="start_date" value="{{ filters.start_date }}">{% if errors.get('start_date') %}<small class="field-error">{{ errors['start_date'] }}</small>{% endif %}</div>
+    <div><label for="summary-end-date">Date to</label><input id="summary-end-date" type="date" name="end_date" value="{{ filters.end_date }}">{% if errors.get('end_date') %}<small class="field-error">{{ errors['end_date'] }}</small>{% endif %}</div>
+    <div><label for="summary-category">Expense category</label><select id="summary-category" name="category"><option value="">All categories</option>{% for category in summary.categories %}<option value="{{ category }}" {% if filters.category == category %}selected{% endif %}>{{ category }}</option>{% endfor %}</select></div>
+    <div><label for="summary-goal-status">Goal status</label><select id="summary-goal-status" name="status"><option value="">All statuses</option>{% for status in goal_statuses %}<option value="{{ status.value }}" {% if filters.status == status.value %}selected{% endif %}>{{ 'Pending completion' if status.value == 'PendingCompletion' else status.value }}</option>{% endfor %}</select>{% if errors.get('status') %}<small class="field-error">{{ errors['status'] }}</small>{% endif %}</div>
+    <div><label for="summary-priority">Task priority</label><select id="summary-priority" name="priority"><option value="">All priorities</option>{% for priority in priorities %}<option value="{{ priority.value }}" {% if filters.priority == priority.value %}selected{% endif %}>{{ priority.value }}</option>{% endfor %}</select>{% if errors.get('priority') %}<small class="field-error">{{ errors['priority'] }}</small>{% endif %}</div>
+    <div><label for="summary-task-status">Task status</label><select id="summary-task-status" name="task_status"><option value="">All task statuses</option>{% for status in task_statuses %}<option value="{{ status.value }}" {% if filters.task_status == status.value %}selected{% endif %}>{{ status.value }}</option>{% endfor %}</select>{% if errors.get('task_status') %}<small class="field-error">{{ errors['task_status'] }}</small>{% endif %}</div>
+    <div class="summary-goal-filter"><label for="summary-goal">Specific goal</label><select id="summary-goal" name="goal_id"><option value="">All goals</option>{% for goal in summary.goals_for_filter %}<option value="{{ goal.id }}" {% if filters.goal_id == goal.id %}selected{% endif %}>{{ goal.title }}</option>{% endfor %}</select></div>
+    <div class="summary-filter-actions"><button class="button button-primary" type="submit">Apply filters</button></div>
+  </form>
+  <p class="summary-filter-note">Date range applies to expenses, goal progress updates and task due dates. Category filters expenses; goal status and goal selection filter goal progress; task priority and task status filter task context.</p>
+</section>
+
+{% if not summary.has_results %}
+  <section class="panel summary-no-results" role="status">
+    <div class="empty-state"><span class="empty-icon">⌕</span><strong>No results for the selected filters</strong><span>Your filter controls are still available above. Try a wider date range or reset the filters.</span><a href="{{ url_for('summaries.index') }}">Reset filters</a></div>
+  </section>
+{% endif %}
+
+<div class="summary-grid">
+  <section class="panel summary-panel">
+    <div class="section-title"><div><span class="eyebrow">FINANCIAL ACTIVITY</span><h2>Expense summary</h2><p class="muted">Recorded spending in the selected period</p></div><span class="summary-icon summary-icon-finance">₤</span></div>
+    <div class="summary-total"><small>Total expenses</small><strong>{{ '%.2f'|format(summary.total_expenses) }} <span>EGP</span></strong><small>{{ summary.expenses|length }} matching record(s)</small></div>
+    {% if summary.expenses_by_category %}
+      <h3 class="summary-subheading">By category</h3>
+      <div class="summary-breakdown">{% for category, amount in summary.expenses_by_category %}<div class="summary-breakdown-row"><span>{{ category }}</span><strong>{{ '%.2f'|format(amount) }} EGP</strong></div>{% endfor %}</div>
+    {% endif %}
+    {% if summary.expenses %}
+      <h3 class="summary-subheading">Matching expenses</h3>
+      <div class="finance-expense-table-wrap"><table class="finance-table"><thead><tr><th>Date</th><th>Category</th><th>Description</th><th class="amount-cell">Amount</th></tr></thead><tbody>{% for expense in summary.expenses %}<tr><td>{{ expense.expense_date.strftime('%d %b %Y') }}</td><td>{{ expense.category }}</td><td>{{ expense.description or '—' }}</td><td class="amount-cell">{{ '%.2f'|format(expense.amount) }} EGP</td></tr>{% endfor %}</tbody></table></div>
+    {% else %}
+      <div class="empty-state compact"><strong>No expenses match these filters.</strong><span>Try another period or category.</span><a href="{{ url_for('finance.expenses_page') }}">View expense history</a></div>
+    {% endif %}
+  </section>
+
+  <section class="panel summary-panel">
+    <div class="section-title"><div><span class="eyebrow">GOAL PROGRESS</span><h2>Goal summary</h2><p class="muted">Current progress and updates within the selected period</p></div><span class="summary-icon summary-icon-goals">◎</span></div>
+    {% if summary.goal_rows %}
+      <div class="summary-goal-list">
+        {% for row in summary.goal_rows %}
+          <article class="summary-goal-row">
+            <div class="summary-goal-heading"><div><strong>{{ row.goal.title }}</strong><small>{{ row.goal.status.value|replace('PendingCompletion', 'Pending completion') }}</small></div><b>{{ row.percentage|round(0)|int }}%</b></div>
+            <div class="goal-progress-track"><div class="goal-progress-fill" style="width: {{ row.percentage }}%"></div></div>
+            {% if row.goal.target_value is not none %}<small>Progress: {{ row.goal.current_progress }} / {{ row.goal.target_value }}</small>{% elif row.goal.target_date %}<small>Target date: {{ row.goal.target_date.strftime('%d %b %Y') }}</small>{% endif %}
+            <div class="summary-goal-foot"><span>{{ row.progress_updates|length }} update(s) in period</span><strong>+{{ row.period_progress }}</strong></div>
+            {% if row.progress_updates %}<details class="summary-history"><summary>View matching progress history</summary><ul>{% for entry in row.progress_updates %}<li><span>+{{ entry.amount }}</span><time>{{ entry.recorded_at.astimezone().strftime('%d %b %Y · %H:%M') }}</time></li>{% endfor %}</ul></details>{% endif %}
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state compact"><strong>No goals match these filters.</strong><span>Create a goal or adjust the status and goal filters.</span><a href="{{ url_for('goals.goals_page') }}">Manage goals</a></div>
+    {% endif %}
+  </section>
+</div>
+
+<section class="panel summary-task-panel">
+  <div class="section-title"><div><span class="eyebrow">TASK CONTEXT</span><h2>Tasks matching priority and status</h2><p class="muted">Additional context for the priority and task-status controls in UC-18.</p></div><a class="text-link" href="{{ url_for('scheduling.tasks_page') }}">Manage tasks</a></div>
+  {% if summary.tasks %}
+    <div class="summary-task-list">{% for task in summary.tasks %}<article class="summary-task-row"><span class="priority-label">{{ task.priority.value }}</span><div><strong>{{ task.title }}</strong><small>{{ task.due_date.strftime('%d %b %Y · %H:%M') }}</small></div><span class="status-label">{{ task.status.value }}</span></article>{% endfor %}</div>
+  {% else %}
+    <div class="empty-state compact"><strong>No tasks match the selected task filters.</strong><span>Task results will appear here when they match the selected date, priority and status.</span></div>
+  {% endif %}
+</section>
+{% endblock %}
