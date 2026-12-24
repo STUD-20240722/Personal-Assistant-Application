@@ -74,7 +74,7 @@ sequenceDiagram
     Conflict-->>Service: conflict list
     alt Conflict exists and no override
         Service-->>Controller: SaveDecision(record=None, conflicts)
-        Controller-->>View: Show warning; preserve form values
+        Controller-->>View: Show warning - preserve form values
         User->>View: Confirm Save anyway
         View->>Controller: POST form + override=true
         Controller->>Service: repeat validation and conflict check
